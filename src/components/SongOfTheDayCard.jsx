@@ -24,7 +24,9 @@ export default function SongOfTheDayCard({ song, onShuffle, onOpenMusic }) {
   if (!song) {
     return (
       <div className="our-card p-5">
-        <p className="text-sm font-semibold text-[#64748B]">No songs yet — add your first track in Music.</p>
+        <p className="text-sm font-semibold text-theme-secondary">
+          No songs yet — add your first track in Music.
+        </p>
       </div>
     );
   }
@@ -33,14 +35,14 @@ export default function SongOfTheDayCard({ song, onShuffle, onOpenMusic }) {
 
   return (
     <div className="our-card relative overflow-hidden p-5">
-      <div className="pointer-events-none absolute -right-10 -bottom-12 h-32 w-32 rounded-full bg-[#60A5FA]/20 blur-2xl" />
+      <div className="pointer-events-none absolute -right-10 -bottom-12 h-32 w-32 rounded-full bg-indigo-400/20 blur-2xl" />
 
       <div className="relative mb-3 flex items-center justify-between">
-        <span className="our-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+        <span className="our-glass-pill inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-300">
           <Music2 className="h-3.5 w-3.5" />
           Love Song of the Day
         </span>
-        <span className="our-glass-pill rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#64748B]">
+        <span className="our-glass-pill text-theme-secondary rounded-full px-2.5 py-1 text-[11px] font-semibold">
           {song.vibe_tag || 'Love'}
         </span>
       </div>
@@ -49,7 +51,7 @@ export default function SongOfTheDayCard({ song, onShuffle, onOpenMusic }) {
         <button
           type="button"
           onClick={onOpenMusic}
-          className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-white/75 bg-gradient-to-br from-[#2563EB]/90 to-[#60A5FA]/85 shadow-lg shadow-blue-600/20"
+          className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-indigo-600 via-violet-500 to-rose-500 shadow-lg shadow-indigo-900/20"
         >
           {resolvedCover ? (
             <img
@@ -65,10 +67,10 @@ export default function SongOfTheDayCard({ song, onShuffle, onOpenMusic }) {
         </button>
 
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-lg font-bold text-[#1E293B]">{song.title}</h3>
-          <p className="truncate text-sm font-medium text-[#64748B]">{song.artist}</p>
+          <h3 className="truncate text-lg font-bold text-theme-primary">{song.title}</h3>
+          <p className="truncate text-sm font-medium text-theme-secondary">{song.artist}</p>
           {song.note && (
-            <p className="mt-1.5 line-clamp-2 text-xs italic text-slate-600">
+            <p className="mt-1.5 line-clamp-2 text-xs italic text-theme-secondary">
               &ldquo;{song.note}&rdquo;
             </p>
           )}

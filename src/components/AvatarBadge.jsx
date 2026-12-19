@@ -15,7 +15,7 @@ export default function AvatarBadge({ person = 'anthonia', size = 'md', classNam
   if (isAnthonia) {
     return (
       <div
-        className={`relative shrink-0 overflow-hidden rounded-2xl border-2 border-white/90 bg-white/50 shadow-[0_8px_20px_rgba(37,99,235,0.16)] backdrop-blur-md ${sizeCls} ${className}`}
+        className={`relative shrink-0 overflow-hidden rounded-2xl border-2 border-white/75 bg-white/40 shadow-md backdrop-blur-md ${sizeCls} ${className}`}
       >
         <img
           src={anthoniaPortrait}
@@ -28,7 +28,7 @@ export default function AvatarBadge({ person = 'anthonia', size = 'md', classNam
 
   return (
     <div
-      className={`flex shrink-0 items-center justify-center rounded-2xl border-2 border-white/75 bg-gradient-to-br from-[#2563EB]/90 to-[#60A5FA]/85 font-extrabold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.5),0_8px_20px_rgba(37,99,235,0.2)] backdrop-blur-md ${sizeCls} ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-2xl border-2 border-white/60 bg-gradient-to-br from-indigo-600 to-rose-500 font-extrabold text-white shadow-md backdrop-blur-md ${sizeCls} ${className}`}
       aria-label="Kehinde"
     >
       K

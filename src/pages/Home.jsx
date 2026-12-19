@@ -6,6 +6,8 @@ import {
   Mail,
   Gift,
   Sparkles,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
 import AvatarBadge from '../components/AvatarBadge';
@@ -18,6 +20,8 @@ export default function Home({ onNavigate }) {
   const {
     activeUser,
     partnerUser,
+    theme,
+    toggleTheme,
     songs,
     galleryPhotos,
     letters,
@@ -58,19 +62,35 @@ export default function Home({ onNavigate }) {
       {/* Header */}
       <header className="flex items-start justify-between gap-3 pt-1">
         <div className="min-w-0">
-          <div className="our-glass-pill mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
-            <Heart className="h-3 w-3 fill-[#2563EB]" />
+          <div className="our-glass-pill mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-rose-500">
+            <Heart className="h-3 w-3 fill-rose-500" />
             <span>Our Space</span>
           </div>
-          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight text-[#1E293B]">
+          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight text-theme-primary">
             Hey {activeUser?.display_name || 'Anthonia'}
           </h1>
-          <p className="mt-0.5 text-sm font-medium text-[#64748B]">
+          <p className="mt-0.5 text-sm font-medium text-theme-secondary">
             Your space with {partnerUser?.display_name || 'Kehinde'}
           </p>
         </div>
 
-        <AvatarBadge person="anthonia" size="lg" className="mt-1" />
+        <div className="mt-1 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className="our-glass-pill text-theme-primary flex h-10 w-10 items-center justify-center rounded-2xl transition hover:scale-105 active:scale-95"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-4 w-4 text-amber-400" />
+            ) : (
+              <Moon className="h-4 w-4 text-indigo-600" />
+            )}
+          </button>
+
+          <AvatarBadge person="anthonia" size="lg" />
+        </div>
       </header>
 
       {/* Mood Pill */}
@@ -88,12 +108,13 @@ export default function Home({ onNavigate }) {
 
       {/* Stacked Feature Cards */}
       <section className="space-y-3 pt-1">
-        <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-[#64748B]">
+        <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-theme-secondary">
           Explore Together
         </h2>
 
         <FeatureCard
           icon={ImageIcon}
+          tone="amber"
           title="Our Gallery"
           subtitle="Upload & share our favorite pictures"
           badge={galleryPhotos.length > 0 ? galleryPhotos.length : null}
@@ -102,6 +123,7 @@ export default function Home({ onNavigate }) {
 
         <FeatureCard
           icon={PenTool}
+          tone="violet"
           title="Whiteboard"
           subtitle="Draw something together"
           onClick={() => onNavigate('whiteboard')}
@@ -109,6 +131,7 @@ export default function Home({ onNavigate }) {
 
         <FeatureCard
           icon={Mail}
+          tone="rose"
           title="Love Letters"
           subtitle="Your messages to each other"
           badge={unreadOrUnlockedLetters > 0 ? unreadOrUnlockedLetters : null}
@@ -117,6 +140,7 @@ export default function Home({ onNavigate }) {
 
         <FeatureCard
           icon={Gift}
+          tone="emerald"
           title="Gift Ideas & Wishlist"
           subtitle="Never forget what they'd love"
           badge={unclaimedGifts > 0 ? `${unclaimedGifts} open` : null}
@@ -125,6 +149,7 @@ export default function Home({ onNavigate }) {
 
         <FeatureCard
           icon={Sparkles}
+          tone="blue"
           title="Truths & Games"
           subtitle="Playful, deep & late-night prompts"
           badge={unusedTruths > 0 ? `${unusedTruths} left` : null}

@@ -11,6 +11,7 @@ import {
 import { useSpace } from '../context/SpaceContext';
 import { VIBE_TAGS } from '../lib/seedData';
 import { buildSpotifySearchUrl, fetchSpotifyOEmbed } from '../lib/spotify';
+import BackButton from '../components/BackButton';
 
 function SongThumbnail({ song }) {
   const [cover, setCover] = useState(song.cover_url || '');
@@ -29,7 +30,7 @@ function SongThumbnail({ song }) {
   }, [song]);
 
   return (
-    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2563EB] to-[#60A5FA] shadow-xs">
+    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-white/30 bg-gradient-to-br from-indigo-600 via-violet-500 to-rose-500 shadow-sm">
       {cover ? (
         <img src={cover} alt={song.title} className="h-full w-full object-cover" />
       ) : (
@@ -41,7 +42,7 @@ function SongThumbnail({ song }) {
   );
 }
 
-export default function Music() {
+export default function Music({ onBack }) {
   const { songs, profiles, addSong, deleteSong, showToast } = useSpace();
   const [selectedVibe, setSelectedVibe] = useState('All');
   const [surpriseSong, setSurpriseSong] = useState(null);
@@ -120,18 +121,23 @@ export default function Music() {
   return (
     <div className="space-y-5 animate-fade-up">
       {/* Header */}
-      <div className="flex items-center justify-between pt-1">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1E293B]">Music Lounge</h1>
-          <p className="text-xs font-medium text-[#64748B]">
-            Shared Spotify tracks &amp; daily love songs
-          </p>
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-2.5">
+          <BackButton onClick={onBack} />
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-theme-primary">
+              Music Lounge
+            </h1>
+            <p className="text-xs font-medium text-theme-secondary">
+              Shared Spotify tracks &amp; daily love songs
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => setShowAddModal(true)}
-          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
+          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shrink-0"
         >
           <Plus className="h-4 w-4" />
           Add Track
@@ -142,11 +148,11 @@ export default function Music() {
       <div className="our-card relative overflow-hidden p-5">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-300">
               <Sparkles className="h-3.5 w-3.5" />
               Random Rec Generator
             </span>
-            <h2 className="mt-0.5 text-base font-bold text-[#1E293B]">
+            <h2 className="mt-0.5 text-base font-bold text-theme-primary">
               Pick a vibe &amp; spin a track
             </h2>
           </div>
@@ -171,7 +177,7 @@ export default function Music() {
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                 selectedVibe === vibe
                   ? 'our-glass-pill-active'
-                  : 'our-glass-pill text-[#64748B] hover:text-[#1E293B]'
+                  : 'our-glass-pill text-theme-secondary hover:text-theme-primary'
               }`}
             >
               {vibe}
@@ -184,12 +190,14 @@ export default function Music() {
             <div className="flex min-w-0 items-center gap-3">
               <SongThumbnail song={surpriseSong} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[#1E293B]">{surpriseSong.title}</p>
-                <p className="truncate text-xs font-medium text-[#64748B]">
+                <p className="truncate text-sm font-bold text-theme-primary">
+                  {surpriseSong.title}
+                </p>
+                <p className="truncate text-xs font-medium text-theme-secondary">
                   {surpriseSong.artist} &bull; {surpriseSong.vibe_tag}
                 </p>
                 {surpriseSong.note && (
-                  <p className="mt-0.5 truncate text-[11px] italic text-slate-500">
+                  <p className="mt-0.5 truncate text-[11px] italic text-theme-secondary">
                     &ldquo;{surpriseSong.note}&rdquo;
                   </p>
                 )}
@@ -203,7 +211,7 @@ export default function Music() {
               }
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#2563EB] px-3 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700"
+              className="our-glass-button inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold"
             >
               Open
               <ExternalLink className="h-3.5 w-3.5" />
@@ -215,14 +223,14 @@ export default function Music() {
       {/* Song Pool Archive */}
       <section className="space-y-3">
         <div className="flex items-center justify-between px-1">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-theme-secondary">
             Shared Library ({filteredSongs.length})
           </h2>
         </div>
 
         {filteredSongs.length === 0 ? (
           <div className="our-card p-8 text-center">
-            <p className="text-sm font-semibold text-[#64748B]">
+            <p className="text-sm font-semibold text-theme-secondary">
               No tracks in {selectedVibe === 'All' ? 'the library' : `${selectedVibe}`} yet.
             </p>
             <button
@@ -242,20 +250,20 @@ export default function Music() {
                 <div className="flex min-w-0 items-center gap-3.5">
                   <SongThumbnail song={song} />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="truncate text-sm font-bold text-[#1E293B]">{song.title}</h3>
-                    </div>
-                    <p className="truncate text-xs font-medium text-[#64748B]">{song.artist}</p>
+                    <h3 className="truncate text-sm font-bold text-theme-primary">{song.title}</h3>
+                    <p className="truncate text-xs font-medium text-theme-secondary">
+                      {song.artist}
+                    </p>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                      <span className="our-glass-pill rounded-full px-2 py-0.5 text-[10px] font-bold text-[#2563EB]">
+                      <span className="our-glass-pill text-theme-primary rounded-full px-2 py-0.5 text-[10px] font-bold">
                         {song.vibe_tag}
                       </span>
-                      <span className="text-[10px] font-medium text-slate-400">
+                      <span className="text-[10px] font-medium text-theme-muted">
                         by {getAddedBy(song.added_by)}
                       </span>
                     </div>
                     {song.note && (
-                      <p className="mt-1 line-clamp-1 text-xs italic text-slate-500">
+                      <p className="mt-1 line-clamp-1 text-xs italic text-theme-secondary">
                         &ldquo;{song.note}&rdquo;
                       </p>
                     )}
@@ -276,7 +284,7 @@ export default function Music() {
                     type="button"
                     aria-label={`Remove ${song.title}`}
                     onClick={() => setSongToDelete(song)}
-                    className="our-glass-pill rounded-xl p-2 text-slate-500 transition hover:text-rose-500 active:scale-95"
+                    className="our-glass-pill text-theme-secondary rounded-xl p-2 transition hover:text-rose-500 active:scale-95"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -290,7 +298,7 @@ export default function Music() {
       {/* Confirm Remove Song Modal */}
       {songToDelete && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/35 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
           onClick={() => setSongToDelete(null)}
         >
           <div
@@ -298,9 +306,9 @@ export default function Music() {
             className="w-full max-w-sm our-glass-modal p-5 space-y-4 animate-fade-up"
           >
             <div>
-              <h3 className="text-base font-bold text-[#1E293B]">Remove track?</h3>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Remove <span className="font-bold text-[#1E293B]">{songToDelete.title}</span> by{' '}
+              <h3 className="text-base font-bold text-theme-primary">Remove track?</h3>
+              <p className="mt-1 text-xs text-theme-secondary">
+                Remove <span className="font-bold text-theme-primary">{songToDelete.title}</span> by{' '}
                 {songToDelete.artist} from the shared playlist?
               </p>
             </div>
@@ -308,7 +316,7 @@ export default function Music() {
               <button
                 type="button"
                 onClick={() => setSongToDelete(null)}
-                className="our-glass-pill rounded-2xl py-2.5 text-xs font-bold text-[#1E293B]"
+                className="our-glass-pill text-theme-primary rounded-2xl py-2.5 text-xs font-bold"
               >
                 Keep It
               </button>
@@ -318,7 +326,7 @@ export default function Music() {
                   deleteSong(songToDelete.id);
                   setSongToDelete(null);
                 }}
-                className="rounded-2xl border border-rose-300/60 bg-rose-500/90 py-2.5 text-xs font-bold text-white shadow-sm shadow-rose-500/20 hover:bg-rose-600"
+                className="rounded-2xl border border-rose-300/60 bg-rose-500 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-600"
               >
                 Remove
               </button>
@@ -330,7 +338,7 @@ export default function Music() {
       {/* Add Track Modal */}
       {showAddModal && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/35 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
           onClick={() => setShowAddModal(false)}
         >
           <form
@@ -339,18 +347,18 @@ export default function Music() {
             className="w-full max-w-sm our-glass-modal p-5 space-y-3.5 animate-fade-up max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1E293B]">Add Spotify Track</h3>
+              <h3 className="text-base font-bold text-theme-primary">Add Spotify Track</h3>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="our-glass-pill rounded-full p-1.5 text-slate-500 hover:text-slate-700"
+                className="our-glass-pill text-theme-secondary rounded-full p-1.5"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 Spotify Track Link (optional)
               </label>
               <div className="flex gap-2">
@@ -359,7 +367,7 @@ export default function Music() {
                   value={form.spotify_url}
                   onChange={(e) => setForm((f) => ({ ...f, spotify_url: e.target.value }))}
                   placeholder="https://open.spotify.com/track/..."
-                  className="our-glass-input min-w-0 flex-1 rounded-2xl px-3.5 py-2.5 text-xs text-[#1E293B]"
+                  className="our-glass-input min-w-0 flex-1 rounded-2xl px-3.5 py-2.5 text-xs"
                 />
                 <button
                   type="button"
@@ -374,7 +382,7 @@ export default function Music() {
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+                <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                   Song Title
                 </label>
                 <input
@@ -383,11 +391,11 @@ export default function Music() {
                   value={form.title}
                   onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
                   placeholder="e.g. Best Part"
-                  className="our-glass-input w-full rounded-2xl px-3 py-2.5 text-xs text-[#1E293B]"
+                  className="our-glass-input w-full rounded-2xl px-3 py-2.5 text-xs"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+                <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                   Artist
                 </label>
                 <input
@@ -396,13 +404,15 @@ export default function Music() {
                   value={form.artist}
                   onChange={(e) => setForm((f) => ({ ...f, artist: e.target.value }))}
                   placeholder="e.g. Daniel Caesar"
-                  className="our-glass-input w-full rounded-2xl px-3 py-2.5 text-xs text-[#1E293B]"
+                  className="our-glass-input w-full rounded-2xl px-3 py-2.5 text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">Vibe Tag</label>
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
+                Vibe Tag
+              </label>
               <div className="flex flex-wrap gap-1.5">
                 {VIBE_TAGS.map((tag) => (
                   <button
@@ -412,7 +422,7 @@ export default function Music() {
                     className={`rounded-full px-3 py-1 text-xs font-bold transition ${
                       form.vibe_tag === tag
                         ? 'our-glass-pill-active'
-                        : 'our-glass-pill text-[#64748B]'
+                        : 'our-glass-pill text-theme-secondary'
                     }`}
                   >
                     {tag}
@@ -422,7 +432,7 @@ export default function Music() {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 Personal Note (optional)
               </label>
               <input
@@ -430,16 +440,16 @@ export default function Music() {
                 value={form.note}
                 onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
                 placeholder="Reminded me of you today..."
-                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-xs text-[#1E293B]"
+                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-xs"
               />
             </div>
 
-            <label className="our-glass-pill flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-[#1E293B] cursor-pointer">
+            <label className="our-glass-pill text-theme-primary flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold cursor-pointer">
               <input
                 type="checkbox"
                 checked={form.setAsToday}
                 onChange={(e) => setForm((f) => ({ ...f, setAsToday: e.target.checked }))}
-                className="h-4 w-4 accent-[#2563EB]"
+                className="h-4 w-4 accent-indigo-600"
               />
               Feature as today&apos;s Love Song of the Day
             </label>

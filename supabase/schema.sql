@@ -82,6 +82,7 @@ create table if not exists public.whiteboard_state (
   updated_by uuid references public.profiles(id) on delete set null,
   updated_at timestamptz default now()
 );
+create index if not exists idx_whiteboard_state_updated_by on public.whiteboard_state (updated_by);
 
 -- 8. Space Settings (Passcode sync)
 create table if not exists public.space_settings (
@@ -89,6 +90,19 @@ create table if not exists public.space_settings (
   passcode text default '2563',
   updated_at timestamptz default now()
 );
+
+-- 9. Web Push Subscriptions
+create table if not exists public.push_subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  profile_id uuid references public.profiles(id) on delete cascade,
+  endpoint text unique not null,
+  p256dh text not null,
+  auth text not null,
+  user_agent text,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create index if not exists idx_push_subscriptions_profile_id on public.push_subscriptions (profile_id);
 
 -- Grant Data API table access, enable RLS, and enable Realtime safely
 do $$
@@ -103,7 +117,8 @@ begin
     'wishlist_items',
     'truth_prompts',
     'whiteboard_state',
-    'space_settings'
+    'space_settings',
+    'push_subscriptions'
   ]
   loop
     execute format('grant select, insert, update, delete on table public.%I to anon, authenticated', tbl);
@@ -121,7 +136,7 @@ begin
     execute format('drop policy if exists "Our Space delete" on public.%I', tbl);
     execute format('create policy "Our Space delete" on public.%I for delete to anon, authenticated using (true)', tbl);
 
-    if not exists (
+    if tbl <> 'push_subscriptions' and not exists (
       select 1
       from pg_publication_tables
       where pubname = 'supabase_realtime'

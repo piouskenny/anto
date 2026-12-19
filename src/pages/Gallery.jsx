@@ -10,14 +10,15 @@ import {
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
 import { compressImage } from '../lib/compressImage';
+import BackButton from '../components/BackButton';
 
-export default function Gallery() {
+export default function Gallery({ onBack }) {
   const { galleryPhotos, profiles, uploadPhoto, toggleFavoritePhoto, deletePhoto } = useSpace();
   const fileInputRef = useRef(null);
 
   const [filter, setFilter] = useState('all'); // 'all' | 'favorites'
   const [selectedPhoto, setSelectedPhoto] = useState(null);
-  const [draftUpload, setDraftUpload] = useState(null); // { file, previewUrl, sizeKB, caption }
+  const [draftUpload, setDraftUpload] = useState(null);
   const [uploading, setUploading] = useState(false);
 
   const filteredPhotos = useMemo(() => {
@@ -70,18 +71,21 @@ export default function Gallery() {
   return (
     <div className="space-y-5 animate-fade-up">
       {/* Header */}
-      <div className="flex items-center justify-between pt-1">
-        <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#1E293B]">Our Gallery</h1>
-          <p className="text-xs font-medium text-[#64748B]">
-            Private vault &bull; auto-compressed for fast loading
-          </p>
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex items-center gap-2.5">
+          <BackButton onClick={onBack} />
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-theme-primary">Our Gallery</h1>
+            <p className="text-xs font-medium text-theme-secondary">
+              Private vault &bull; auto-compressed
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
+          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shrink-0"
         >
           <ImagePlus className="h-4 w-4" />
           Add Photo
@@ -111,7 +115,7 @@ export default function Gallery() {
             className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
               filter === tab.id
                 ? 'our-glass-pill-active'
-                : 'our-glass-pill text-[#64748B] hover:text-[#1E293B]'
+                : 'our-glass-pill text-theme-secondary hover:text-theme-primary'
             }`}
           >
             {tab.label}
@@ -122,13 +126,13 @@ export default function Gallery() {
       {/* Photo Grid or Empty State */}
       {filteredPhotos.length === 0 ? (
         <div className="our-card flex flex-col items-center justify-center px-6 py-12 text-center">
-          <div className="our-glass-soft-btn mb-3 flex h-14 w-14 items-center justify-center rounded-3xl">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-3xl border border-amber-400/25 bg-amber-500/14 text-amber-500">
             <Camera className="h-7 w-7" />
           </div>
-          <h2 className="text-base font-bold text-[#1E293B]">
+          <h2 className="text-base font-bold text-theme-primary">
             {filter === 'favorites' ? 'No favorites yet' : 'Your shared vault is ready'}
           </h2>
-          <p className="mt-1 max-w-xs text-xs font-medium text-[#64748B]">
+          <p className="mt-1 max-w-xs text-xs font-medium text-theme-secondary">
             {filter === 'favorites'
               ? 'Tap the heart on any photo to pin it here.'
               : 'Drop in selfies, date photos, or whiteboard doodles you save together.'}
@@ -166,18 +170,18 @@ export default function Gallery() {
                   e.stopPropagation();
                   toggleFavoritePhoto(photo.id);
                 }}
-                className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/85 backdrop-blur-sm shadow-xs transition active:scale-90"
+                className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 backdrop-blur-md shadow-xs transition active:scale-90"
               >
                 <Heart
                   className={`h-4 w-4 ${
-                    photo.is_favorite ? 'fill-[#2563EB] text-[#2563EB]' : 'text-slate-500'
+                    photo.is_favorite ? 'fill-rose-500 text-rose-500' : 'text-slate-600'
                   }`}
                 />
               </button>
 
               {photo.caption && (
                 <div className="px-3 py-2.5">
-                  <p className="line-clamp-2 text-xs font-semibold text-[#1E293B]">
+                  <p className="line-clamp-2 text-xs font-semibold text-theme-primary">
                     {photo.caption}
                   </p>
                 </div>
@@ -190,7 +194,7 @@ export default function Gallery() {
       {/* Upload Preview & Caption Modal */}
       {draftUpload && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/35 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
           onClick={() => !uploading && setDraftUpload(null)}
         >
           <form
@@ -199,30 +203,30 @@ export default function Gallery() {
             className="w-full max-w-sm our-glass-modal p-5 space-y-4 animate-fade-up"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1E293B]">Add to Our Gallery</h3>
+              <h3 className="text-base font-bold text-theme-primary">Add to Our Gallery</h3>
               <button
                 type="button"
                 onClick={() => setDraftUpload(null)}
-                className="our-glass-pill rounded-full p-1.5 text-slate-500 hover:text-slate-700"
+                className="our-glass-pill text-theme-secondary rounded-full p-1.5"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="relative overflow-hidden rounded-2xl bg-white/40 border border-white/70">
+            <div className="relative overflow-hidden rounded-2xl bg-black/10 border border-white/20">
               <img
                 src={draftUpload.previewUrl}
                 alt="Upload preview"
                 className="max-h-64 w-full object-contain"
               />
-              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-white/30 bg-slate-900/65 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
-                <CheckCircle2 className="h-3 w-3 text-blue-300" />
+              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-white/30 bg-slate-900/70 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
+                <CheckCircle2 className="h-3 w-3 text-emerald-300" />
                 Compressed ~{draftUpload.sizeKB} KB
               </span>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 Caption (optional)
               </label>
               <input
@@ -232,7 +236,7 @@ export default function Gallery() {
                   setDraftUpload((prev) => ({ ...prev, caption: e.target.value }))
                 }
                 placeholder="Write a memory or note..."
-                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-[#1E293B]"
+                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
               />
             </div>
 
@@ -287,7 +291,7 @@ export default function Gallery() {
           </div>
 
           <div
-            className="mx-auto w-full max-w-md rounded-3xl bg-white/10 p-4 text-white backdrop-blur-md"
+            className="mx-auto w-full max-w-md rounded-3xl border border-white/15 bg-white/10 p-4 text-white backdrop-blur-xl"
             onClick={(e) => e.stopPropagation()}
           >
             {activeLightboxPhoto.caption && (
@@ -301,7 +305,7 @@ export default function Gallery() {
                 onClick={() => toggleFavoritePhoto(activeLightboxPhoto.id)}
                 className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition ${
                   activeLightboxPhoto.is_favorite
-                    ? 'bg-[#2563EB] text-white'
+                    ? 'bg-rose-500 text-white'
                     : 'bg-white/15 text-white hover:bg-white/25'
                 }`}
               >

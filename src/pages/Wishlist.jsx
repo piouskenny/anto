@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import {
-  ArrowLeft,
   Check,
   ExternalLink,
   Gift,
@@ -10,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
 import { PROFILE_IDS } from '../lib/seedData';
+import BackButton from '../components/BackButton';
 
 const WISH_CATEGORIES = ['Gift Idea', 'Style', 'Date Idea', 'Sweet', 'Surprise'];
 
@@ -22,7 +22,7 @@ export default function Wishlist({ onBack }) {
     deleteWishlistItem,
   } = useSpace();
 
-  const [filter, setFilter] = useState('all'); // 'all' | 'anthonia' | 'kehinde'
+  const [filter, setFilter] = useState('all');
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({
     title: '',
@@ -62,22 +62,14 @@ export default function Wishlist({ onBack }) {
   return (
     <div className="space-y-5 animate-fade-up">
       {/* Header */}
-      <div className="flex items-center justify-between pt-1">
+      <div className="flex items-center justify-between gap-2 pt-1">
         <div className="flex items-center gap-2.5">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="our-glass-pill flex h-9 w-9 items-center justify-center rounded-2xl text-[#1E293B] hover:text-[#2563EB]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </button>
-          )}
+          <BackButton onClick={onBack} />
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#1E293B]">
+            <h1 className="text-2xl font-extrabold tracking-tight text-theme-primary">
               Gift Ideas &amp; Wishlist
             </h1>
-            <p className="text-xs font-medium text-[#64748B]">
+            <p className="text-xs font-medium text-theme-secondary">
               Hints, dates, and little surprises to remember
             </p>
           </div>
@@ -86,7 +78,7 @@ export default function Wishlist({ onBack }) {
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
+          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shrink-0"
         >
           <Plus className="h-4 w-4" />
           Add
@@ -94,7 +86,7 @@ export default function Wishlist({ onBack }) {
       </div>
 
       {/* Filter Pills */}
-      <div className="flex gap-2">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
         {[
           { id: 'all', label: 'All Ideas' },
           { id: 'anthonia', label: "Anthonia's Hints" },
@@ -104,10 +96,10 @@ export default function Wishlist({ onBack }) {
             key={tab.id}
             type="button"
             onClick={() => setFilter(tab.id)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
               filter === tab.id
                 ? 'our-glass-pill-active'
-                : 'our-glass-pill text-[#64748B]'
+                : 'our-glass-pill text-theme-secondary hover:text-theme-primary'
             }`}
           >
             {tab.label}
@@ -118,11 +110,11 @@ export default function Wishlist({ onBack }) {
       {/* Wishlist Items */}
       {filteredItems.length === 0 ? (
         <div className="our-card flex flex-col items-center justify-center px-6 py-12 text-center">
-          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-3xl bg-[#EFF6FF] text-[#2563EB]">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-3xl border border-emerald-400/25 bg-emerald-500/14 text-emerald-500">
             <Gift className="h-7 w-7" />
           </div>
-          <h2 className="text-base font-bold text-[#1E293B]">Nothing listed here yet</h2>
-          <p className="mt-1 text-xs font-medium text-[#64748B]">
+          <h2 className="text-base font-bold text-theme-primary">Nothing listed here yet</h2>
+          <p className="mt-1 text-xs font-medium text-theme-secondary">
             Drop a subtle hint, gift link, or date spot you want to try.
           </p>
         </div>
@@ -131,28 +123,26 @@ export default function Wishlist({ onBack }) {
           {filteredItems.map((item) => (
             <div
               key={item.id}
-              className={`our-card p-4 transition ${
-                item.is_claimed ? 'border-blue-200 bg-[#F4F8FF]/90' : ''
-              }`}
+              className={`our-card p-4 transition ${item.is_claimed ? 'opacity-90' : ''}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="mb-1 flex flex-wrap items-center gap-1.5">
-                    <span className="our-glass-pill rounded-full px-2.5 py-0.5 text-[10px] font-bold text-[#2563EB]">
+                    <span className="our-glass-pill text-theme-primary rounded-full px-2.5 py-0.5 text-[10px] font-bold">
                       {item.category || 'Gift Idea'}
                     </span>
-                    <span className="text-[11px] font-semibold text-[#64748B]">
+                    <span className="text-[11px] font-semibold text-theme-secondary">
                       for {getOwnerName(item.user_id)}
                     </span>
                     {item.is_claimed && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-500">
                         <Check className="h-3 w-3" />
-                        Noted / Claimed
+                        Claimed
                       </span>
                     )}
                   </div>
 
-                  <h3 className="text-base font-bold text-[#1E293B]">{item.title}</h3>
+                  <h3 className="text-base font-bold text-theme-primary">{item.title}</h3>
 
                   {item.note_or_link && (
                     <div className="mt-1">
@@ -161,13 +151,13 @@ export default function Wishlist({ onBack }) {
                           href={item.note_or_link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] hover:underline"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-500 hover:underline"
                         >
                           Open link
                           <ExternalLink className="h-3 w-3" />
                         </a>
                       ) : (
-                        <p className="text-xs text-[#64748B]">{item.note_or_link}</p>
+                        <p className="text-xs text-theme-secondary">{item.note_or_link}</p>
                       )}
                     </div>
                   )}
@@ -179,7 +169,7 @@ export default function Wishlist({ onBack }) {
                     onClick={() => toggleWishlistClaim(item.id)}
                     className={`rounded-2xl px-3 py-2 text-xs font-bold transition ${
                       item.is_claimed
-                        ? 'bg-emerald-100/80 text-emerald-700 border border-emerald-200/80 backdrop-blur-md'
+                        ? 'border border-emerald-400/30 bg-emerald-500/15 text-emerald-500'
                         : 'our-glass-soft-btn'
                     }`}
                   >
@@ -189,7 +179,7 @@ export default function Wishlist({ onBack }) {
                     type="button"
                     aria-label="Delete item"
                     onClick={() => deleteWishlistItem(item.id)}
-                    className="rounded-xl p-2 text-slate-300 hover:bg-rose-50 hover:text-rose-500"
+                    className="our-glass-pill text-theme-secondary rounded-xl p-2 hover:text-rose-500"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -203,7 +193,7 @@ export default function Wishlist({ onBack }) {
       {/* Add Wishlist Item Modal */}
       {showAdd && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/35 backdrop-blur-md p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
           onClick={() => setShowAdd(false)}
         >
           <form
@@ -212,18 +202,18 @@ export default function Wishlist({ onBack }) {
             className="w-full max-w-sm our-glass-modal p-5 space-y-3.5 animate-fade-up"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#1E293B]">Add Gift or Date Idea</h3>
+              <h3 className="text-base font-bold text-theme-primary">Add Gift or Date Idea</h3>
               <button
                 type="button"
                 onClick={() => setShowAdd(false)}
-                className="our-glass-pill rounded-full p-1.5 text-slate-500 hover:text-slate-700"
+                className="our-glass-pill text-theme-secondary rounded-full p-1.5"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 For who?
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -238,7 +228,7 @@ export default function Wishlist({ onBack }) {
                     className={`rounded-2xl py-2 text-xs font-bold transition ${
                       form.user_id === person.id
                         ? 'our-glass-pill-active'
-                        : 'our-glass-pill text-[#64748B]'
+                        : 'our-glass-pill text-theme-secondary'
                     }`}
                   >
                     {person.label}
@@ -248,7 +238,7 @@ export default function Wishlist({ onBack }) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 Idea / Item
               </label>
               <input
@@ -256,13 +246,13 @@ export default function Wishlist({ onBack }) {
                 required
                 value={form.title}
                 onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-                placeholder="e.g. Blue perfume bottle or pottery class"
-                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-[#1E293B]"
+                placeholder="e.g. Silk headscarf or pottery class"
+                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 Category
               </label>
               <div className="flex flex-wrap gap-1.5">
@@ -274,7 +264,7 @@ export default function Wishlist({ onBack }) {
                     className={`rounded-full px-3 py-1 text-xs font-bold ${
                       form.category === cat
                         ? 'our-glass-pill-active'
-                        : 'our-glass-pill text-[#64748B]'
+                        : 'our-glass-pill text-theme-secondary'
                     }`}
                   >
                     {cat}
@@ -284,7 +274,7 @@ export default function Wishlist({ onBack }) {
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#64748B]">
+              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
                 Note or Link (optional)
               </label>
               <input
@@ -292,7 +282,7 @@ export default function Wishlist({ onBack }) {
                 value={form.note_or_link}
                 onChange={(e) => setForm((f) => ({ ...f, note_or_link: e.target.value }))}
                 placeholder="Paste URL or write a helpful hint..."
-                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm text-[#1E293B]"
+                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
               />
             </div>
 

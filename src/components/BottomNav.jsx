@@ -24,18 +24,12 @@ export default function BottomNav({ activeTab, onSelectTab }) {
               onClick={() => onSelectTab(id)}
               className={`group flex flex-col items-center justify-center gap-0.5 rounded-[1.75rem] py-2 transition-all duration-200 focus:outline-none active:scale-95 ${
                 isActive
-                  ? 'bg-white/85 text-[#2563EB] shadow-[inset_0_1px_1px_rgba(255,255,255,1),0_4px_14px_rgba(37,99,235,0.14)] border border-white/95'
-                  : 'border border-transparent text-[#64748B] hover:text-[#1E293B]'
+                  ? 'our-dock-tab-active'
+                  : 'border border-transparent text-theme-secondary hover:text-theme-primary'
               }`}
             >
               <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.35]' : 'stroke-[1.9]'}`} />
-              <span
-                className={`text-[10.5px] font-bold tracking-tight transition-colors ${
-                  isActive ? 'text-[#2563EB]' : 'text-[#64748B]'
-                }`}
-              >
-                {label}
-              </span>
+              <span className="text-[10.5px] font-bold tracking-tight">{label}</span>
             </button>
           );
         })}

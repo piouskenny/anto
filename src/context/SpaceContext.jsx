@@ -3,6 +3,13 @@ import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 import { createInitialLocalState, PROFILE_IDS } from '../lib/seedData';
 import { compressImage } from '../lib/compressImage';
 import { buildSpotifySearchUrl, normalizeSpotifyTrackUrl } from '../lib/spotify';
+import {
+  getExistingPushSubscription,
+  isPushSupported,
+  sendPartnerPush,
+  subscribeToPush,
+  unsubscribeFromPush,
+} from '../lib/pushNotifications';
 
 const STORAGE_KEY = 'our_space_data_v1';
 const SESSION_KEY = 'our_space_session_v1';
@@ -32,14 +39,32 @@ function loadLocalData() {
 function loadSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return { isUnlocked: false, role: 'anthonia' };
+    const prefersDark =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+    if (!raw) {
+      return {
+        isUnlocked: true,
+        role: 'anthonia',
+        requirePasscode: false,
+        theme: prefersDark ? 'dark' : 'light',
+      };
+    }
     const parsed = JSON.parse(raw);
+    const requirePasscode = Boolean(parsed.requirePasscode);
     return {
-      isUnlocked: Boolean(parsed.isUnlocked),
+      isUnlocked: requirePasscode ? Boolean(parsed.isUnlocked) : true,
       role: parsed.role === 'kehinde' ? 'kehinde' : 'anthonia',
+      requirePasscode,
+      theme:
+        parsed.theme === 'dark' || parsed.theme === 'light'
+          ? parsed.theme
+          : prefersDark
+            ? 'dark'
+            : 'light',
     };
   } catch {
-    return { isUnlocked: false, role: 'anthonia' };
+    return { isUnlocked: true, role: 'anthonia', requirePasscode: false, theme: 'light' };
   }
 }
 
@@ -49,6 +74,8 @@ export function SpaceProvider({ children }) {
   const [showSplash, setShowSplash] = useState(true);
   const [loading, setLoading] = useState(isSupabaseConfigured);
   const [toast, setToast] = useState(null);
+  const [pushEnabled, setPushEnabled] = useState(false);
+  const [pushLoading, setPushLoading] = useState(false);
 
   const showToast = useCallback((message, type = 'info') => {
     const id = Date.now();
@@ -73,7 +100,19 @@ export function SpaceProvider({ children }) {
     } catch {
       // Ignore
     }
+    const theme = session.theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#070910' : '#FCF9F7');
+    }
   }, [session]);
+
+  useEffect(() => {
+    getExistingPushSubscription().then((sub) => {
+      setPushEnabled(Boolean(sub));
+    });
+  }, []);
 
   const fetchSupabaseAll = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
@@ -185,7 +224,11 @@ export function SpaceProvider({ children }) {
       if (passcode.trim() !== expected) {
         return false;
       }
-      setSession({ isUnlocked: true, role });
+      setSession((prev) => ({
+        ...prev,
+        isUnlocked: true,
+        role: role || prev.role,
+      }));
       return true;
     },
     [data.settings?.passcode]
@@ -199,9 +242,57 @@ export function SpaceProvider({ children }) {
     [showToast]
   );
 
-  const lockSpace = useCallback(() => {
-    setSession((prev) => ({ ...prev, isUnlocked: false }));
+  const toggleTheme = useCallback(() => {
+    setSession((prev) => ({
+      ...prev,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
   }, []);
+
+  const setRequirePasscode = useCallback(
+    (enabled) => {
+      setSession((prev) => ({
+        ...prev,
+        requirePasscode: enabled,
+        isUnlocked: true,
+      }));
+      showToast(enabled ? 'Passcode lock enabled' : 'Passcode lock turned off');
+    },
+    [showToast]
+  );
+
+  const lockSpace = useCallback(() => {
+    setSession((prev) => ({
+      ...prev,
+      requirePasscode: true,
+      isUnlocked: false,
+    }));
+  }, []);
+
+  const enablePushNotifications = useCallback(async () => {
+    if (!activeUser?.id) return;
+    setPushLoading(true);
+    try {
+      await subscribeToPush(activeUser.id);
+      setPushEnabled(true);
+      showToast('Phone notifications enabled!');
+    } catch (err) {
+      showToast(err?.message || 'Could not enable notifications on this device');
+    } finally {
+      setPushLoading(false);
+    }
+  }, [activeUser?.id, showToast]);
+
+  const disablePushNotifications = useCallback(async () => {
+    setPushLoading(true);
+    try {
+      await unsubscribeFromPush();
+      setPushEnabled(false);
+      showToast('Phone notifications turned off');
+    } finally {
+      setPushLoading(false);
+    }
+  }, [showToast]);
 
   const updateMood = useCallback(
     async (mood) => {
@@ -222,8 +313,17 @@ export function SpaceProvider({ children }) {
           .update({ current_mood: mood, updated_at: updatedAt })
           .eq('id', activeUser.id);
       }
+
+      if (partnerUser?.id) {
+        sendPartnerPush({
+          recipientId: partnerUser.id,
+          title: `${activeUser.display_name} updated their mood`,
+          body: mood,
+          url: '/?tab=home',
+        });
+      }
     },
-    [activeUser, showToast]
+    [activeUser, partnerUser?.id, showToast]
   );
 
   const updateSettings = useCallback(
@@ -291,9 +391,18 @@ export function SpaceProvider({ children }) {
           }));
         }
       }
+
+      if (partnerUser?.id && activeUser?.display_name) {
+        sendPartnerPush({
+          recipientId: partnerUser.id,
+          title: `${activeUser.display_name} suggested a song`,
+          body: `${cleanTitle} — ${cleanArtist}`,
+          url: '/?tab=music',
+        });
+      }
       return newSong;
     },
-    [activeUser, showToast]
+    [activeUser, partnerUser?.id, showToast]
   );
 
   const deleteSong = useCallback(
@@ -402,6 +511,7 @@ export function SpaceProvider({ children }) {
 
   const deletePhoto = useCallback(
     async (photoId) => {
+      const target = data.gallery_photos.find((p) => p.id === photoId);
       setData((prev) => ({
         ...prev,
         gallery_photos: prev.gallery_photos.filter((p) => p.id !== photoId),
@@ -410,9 +520,16 @@ export function SpaceProvider({ children }) {
 
       if (isSupabaseConfigured && supabase) {
         await supabase.from('gallery_photos').delete().eq('id', photoId);
+        const marker = '/storage/v1/object/public/gallery/';
+        if (target?.image_url?.includes(marker)) {
+          const storagePath = decodeURIComponent(target.image_url.split(marker)[1].split('?')[0]);
+          if (storagePath) {
+            await supabase.storage.from('gallery').remove([storagePath]);
+          }
+        }
       }
     },
-    [showToast]
+    [data.gallery_photos, showToast]
   );
 
   const addLetter = useCallback(
@@ -442,9 +559,18 @@ export function SpaceProvider({ children }) {
           }));
         }
       }
+
+      if (partnerUser?.id && activeUser?.display_name) {
+        sendPartnerPush({
+          recipientId: partnerUser.id,
+          title: `${activeUser.display_name} sent you a letter`,
+          body: unlock_date ? `Sealed until ${unlock_date}` : title.trim(),
+          url: '/?tab=letters',
+        });
+      }
       return newLetter;
     },
-    [activeUser, showToast]
+    [activeUser, partnerUser?.id, showToast]
   );
 
   const deleteLetter = useCallback(
@@ -639,9 +765,17 @@ export function SpaceProvider({ children }) {
     showSplash,
     dismissSplash: () => setShowSplash(false),
     session,
+    theme: session.theme || 'light',
+    toggleTheme,
+    setRequirePasscode,
     unlockSpace,
     switchRole,
     lockSpace,
+    pushSupported: isPushSupported(),
+    pushEnabled,
+    pushLoading,
+    enablePushNotifications,
+    disablePushNotifications,
     activeUser,
     partnerUser,
     profiles: data.profiles,
