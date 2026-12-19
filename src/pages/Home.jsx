@@ -70,7 +70,7 @@ export default function Home({ onNavigate }) {
             Hey {activeUser?.display_name || 'Anthonia'}
           </h1>
           <p className="mt-0.5 text-sm font-medium text-theme-secondary">
-            Your space with {partnerUser?.display_name || 'Kehinde'}
+            Your space with {partnerUser?.display_name || 'Ayomi'}
           </p>
         </div>
 

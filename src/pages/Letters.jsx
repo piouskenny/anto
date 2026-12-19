@@ -10,8 +10,10 @@ import {
   X,
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
+import { PROFILE_IDS } from '../lib/seedData';
 import AvatarBadge from '../components/AvatarBadge';
 import BackButton from '../components/BackButton';
+import ModalPortal from '../components/ModalPortal';
 
 function isLetterLocked(unlockDate) {
   if (!unlockDate) return false;
@@ -83,7 +85,10 @@ export default function Letters({ onBack }) {
             const locked = isLetterLocked(letter.unlock_date);
             const sender = getSender(letter.sender_id);
             const senderRole =
-              sender.display_name?.toLowerCase() === 'kehinde' ? 'kehinde' : 'anthonia';
+              letter.sender_id === PROFILE_IDS.kehinde ||
+              ['kehinde', 'ayomi'].includes(sender.display_name?.toLowerCase())
+                ? 'kehinde'
+                : 'anthonia';
 
             if (locked) {
               return (
@@ -150,14 +155,15 @@ export default function Letters({ onBack }) {
 
       {/* Read Letter Modal */}
       {openLetter && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setOpenLetter(null)}
-        >
+        <ModalPortal>
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm our-glass-modal p-6 space-y-4 animate-fade-up max-h-[85dvh] overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setOpenLetter(null)}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm our-glass-modal p-6 space-y-4 animate-fade-up max-h-[84dvh] overflow-y-auto"
+            >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-rose-500">
@@ -202,19 +208,21 @@ export default function Letters({ onBack }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Compose Letter Modal */}
       {showCompose && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setShowCompose(false)}
-        >
-          <form
-            onSubmit={handleSubmit}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm our-glass-modal p-5 space-y-3.5 animate-fade-up"
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setShowCompose(false)}
           >
+            <form
+              onSubmit={handleSubmit}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm our-glass-modal p-5 space-y-3.5 animate-fade-up max-h-[88dvh] overflow-y-auto"
+            >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-theme-primary">Write a Love Letter</h3>
               <button
@@ -276,6 +284,7 @@ export default function Letters({ onBack }) {
             </button>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

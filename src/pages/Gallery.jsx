@@ -7,13 +7,23 @@ import {
   X,
   Upload,
   CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
 import { compressImage } from '../lib/compressImage';
 import BackButton from '../components/BackButton';
+import ModalPortal from '../components/ModalPortal';
 
 export default function Gallery({ onBack }) {
-  const { galleryPhotos, profiles, uploadPhoto, toggleFavoritePhoto, deletePhoto } = useSpace();
+  const {
+    galleryPhotos,
+    profiles,
+    uploadPhoto,
+    toggleFavoritePhoto,
+    deletePhoto,
+    refreshSpace,
+    syncing,
+  } = useSpace();
   const fileInputRef = useRef(null);
 
   const [filter, setFilter] = useState('all'); // 'all' | 'favorites'
@@ -82,14 +92,26 @@ export default function Gallery({ onBack }) {
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shrink-0"
-        >
-          <ImagePlus className="h-4 w-4" />
-          Add Photo
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={refreshSpace}
+            aria-label="Sync shared gallery"
+            title="Sync shared gallery"
+            className="our-glass-pill text-theme-primary flex h-10 w-10 items-center justify-center rounded-2xl transition active:scale-95"
+          >
+            <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="our-glass-button inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold shrink-0"
+          >
+            <ImagePlus className="h-4 w-4" />
+            Add Photo
+          </button>
+        </div>
         <input
           ref={fileInputRef}
           type="file"
@@ -193,10 +215,11 @@ export default function Gallery({ onBack }) {
 
       {/* Upload Preview & Caption Modal */}
       {draftUpload && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => !uploading && setDraftUpload(null)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => !uploading && setDraftUpload(null)}
+          >
           <form
             onSubmit={handleConfirmUpload}
             onClick={(e) => e.stopPropagation()}
@@ -249,14 +272,16 @@ export default function Gallery({ onBack }) {
             </button>
           </form>
         </div>
+        </ModalPortal>
       )}
 
       {/* Fullscreen Lightbox Modal */}
       {activeLightboxPhoto && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/92 p-4 backdrop-blur-md"
-          onClick={() => setSelectedPhoto(null)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/92 p-4 backdrop-blur-md"
+            onClick={() => setSelectedPhoto(null)}
+          >
           <div className="mx-auto flex w-full max-w-md items-center justify-between pt-2">
             <div className="text-white">
               <p className="text-xs font-bold">
@@ -329,6 +354,7 @@ export default function Gallery({ onBack }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

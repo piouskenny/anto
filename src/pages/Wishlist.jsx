@@ -10,6 +10,7 @@ import {
 import { useSpace } from '../context/SpaceContext';
 import { PROFILE_IDS } from '../lib/seedData';
 import BackButton from '../components/BackButton';
+import ModalPortal from '../components/ModalPortal';
 
 const WISH_CATEGORIES = ['Gift Idea', 'Style', 'Date Idea', 'Sweet', 'Surprise'];
 
@@ -90,7 +91,7 @@ export default function Wishlist({ onBack }) {
         {[
           { id: 'all', label: 'All Ideas' },
           { id: 'anthonia', label: "Anthonia's Hints" },
-          { id: 'kehinde', label: "Kehinde's Hints" },
+          { id: 'kehinde', label: "Ayomi's Hints" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -192,10 +193,11 @@ export default function Wishlist({ onBack }) {
 
       {/* Add Wishlist Item Modal */}
       {showAdd && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setShowAdd(false)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setShowAdd(false)}
+          >
           <form
             onSubmit={handleSubmit}
             onClick={(e) => e.stopPropagation()}
@@ -219,7 +221,7 @@ export default function Wishlist({ onBack }) {
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { id: PROFILE_IDS.anthonia, label: 'For Anthonia' },
-                  { id: PROFILE_IDS.kehinde, label: 'For Kehinde' },
+                  { id: PROFILE_IDS.kehinde, label: 'For Ayomi' },
                 ].map((person) => (
                   <button
                     key={person.id}
@@ -294,6 +296,7 @@ export default function Wishlist({ onBack }) {
             </button>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

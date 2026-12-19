@@ -94,7 +94,7 @@ function AppShell() {
       {showSplash && (
         <SplashWelcome
           roleName={activeUser?.display_name || 'Anthonia'}
-          partnerName={partnerUser?.display_name || 'Kehinde'}
+          partnerName={partnerUser?.display_name || 'Ayomi'}
           onFinish={dismissSplash}
         />
       )}

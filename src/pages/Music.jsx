@@ -12,6 +12,7 @@ import { useSpace } from '../context/SpaceContext';
 import { VIBE_TAGS } from '../lib/seedData';
 import { buildSpotifySearchUrl, fetchSpotifyOEmbed } from '../lib/spotify';
 import BackButton from '../components/BackButton';
+import ModalPortal from '../components/ModalPortal';
 
 function SongThumbnail({ song }) {
   const [cover, setCover] = useState(song.cover_url || '');
@@ -297,10 +298,11 @@ export default function Music({ onBack }) {
 
       {/* Confirm Remove Song Modal */}
       {songToDelete && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setSongToDelete(null)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setSongToDelete(null)}
+          >
           <div
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm our-glass-modal p-5 space-y-4 animate-fade-up"
@@ -333,14 +335,16 @@ export default function Music({ onBack }) {
             </div>
           </div>
         </div>
+        </ModalPortal>
       )}
 
       {/* Add Track Modal */}
       {showAddModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setShowAddModal(false)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setShowAddModal(false)}
+          >
           <form
             onSubmit={handleAddSubmit}
             onClick={(e) => e.stopPropagation()}
@@ -462,6 +466,7 @@ export default function Music({ onBack }) {
             </button>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

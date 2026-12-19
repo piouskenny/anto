@@ -26,9 +26,15 @@ function loadLocalData() {
     }
     const parsed = JSON.parse(raw);
     const defaults = createInitialLocalState();
+    const profiles = (parsed.profiles || defaults.profiles).map((p) =>
+      p.id === PROFILE_IDS.kehinde && p.display_name === 'Kehinde'
+        ? { ...p, display_name: 'Ayomi', email: 'ayomi@ourspace.local' }
+        : p
+    );
     return {
       ...defaults,
       ...parsed,
+      profiles,
       settings: { ...defaults.settings, ...(parsed.settings || {}) },
     };
   } catch {
@@ -39,32 +45,33 @@ function loadLocalData() {
 function loadSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    const prefersDark =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-color-scheme: dark)').matches;
     if (!raw) {
       return {
         isUnlocked: true,
         role: 'anthonia',
         requirePasscode: false,
-        theme: prefersDark ? 'dark' : 'light',
+        theme: 'light',
+        themeSetByUser: false,
       };
     }
     const parsed = JSON.parse(raw);
     const requirePasscode = Boolean(parsed.requirePasscode);
+    const themeSetByUser = Boolean(parsed.themeSetByUser);
     return {
       isUnlocked: requirePasscode ? Boolean(parsed.isUnlocked) : true,
       role: parsed.role === 'kehinde' ? 'kehinde' : 'anthonia',
       requirePasscode,
-      theme:
-        parsed.theme === 'dark' || parsed.theme === 'light'
-          ? parsed.theme
-          : prefersDark
-            ? 'dark'
-            : 'light',
+      theme: themeSetByUser && parsed.theme === 'dark' ? 'dark' : 'light',
+      themeSetByUser,
     };
   } catch {
-    return { isUnlocked: true, role: 'anthonia', requirePasscode: false, theme: 'light' };
+    return {
+      isUnlocked: true,
+      role: 'anthonia',
+      requirePasscode: false,
+      theme: 'light',
+      themeSetByUser: false,
+    };
   }
 }
 
@@ -73,6 +80,7 @@ export function SpaceProvider({ children }) {
   const [session, setSession] = useState(loadSession);
   const [showSplash, setShowSplash] = useState(true);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [syncing, setSyncing] = useState(false);
   const [toast, setToast] = useState(null);
   const [pushEnabled, setPushEnabled] = useState(false);
   const [pushLoading, setPushLoading] = useState(false);
@@ -199,6 +207,36 @@ export function SpaceProvider({ children }) {
     };
   }, [fetchSupabaseAll]);
 
+  // Re-sync automatically when returning to the app on mobile or periodically
+  useEffect(() => {
+    if (!isSupabaseConfigured) return undefined;
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        fetchSupabaseAll();
+      }
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    const poll = setInterval(fetchSupabaseAll, 15000);
+
+    return () => {
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      clearInterval(poll);
+    };
+  }, [fetchSupabaseAll]);
+
+  const refreshSpace = useCallback(async () => {
+    setSyncing(true);
+    try {
+      await fetchSupabaseAll();
+    } finally {
+      setSyncing(false);
+    }
+  }, [fetchSupabaseAll]);
+
   const activeUser = useMemo(() => {
     const id = PROFILE_IDS[session.role];
     return (
@@ -237,7 +275,7 @@ export function SpaceProvider({ children }) {
   const switchRole = useCallback(
     (role) => {
       setSession((prev) => ({ ...prev, role }));
-      showToast(`Switched view to ${role === 'anthonia' ? 'Anthonia' : 'Kehinde'}`);
+      showToast(`Switched view to ${role === 'anthonia' ? 'Anthonia' : 'Ayomi'}`);
     },
     [showToast]
   );
@@ -246,6 +284,7 @@ export function SpaceProvider({ children }) {
     setSession((prev) => ({
       ...prev,
       theme: prev.theme === 'dark' ? 'light' : 'dark',
+      themeSetByUser: true,
     }));
   }, []);
 
@@ -442,15 +481,22 @@ export function SpaceProvider({ children }) {
         fileExt = compressed.ext;
       }
 
+      let uploadedPublicUrl = '';
       if (isSupabaseConfigured && supabase && blobToUpload) {
         const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
         const { error: uploadError } = await supabase.storage
           .from('gallery')
           .upload(path, blobToUpload, { contentType: blobToUpload.type || 'image/jpeg' });
 
-        if (!uploadError) {
+        if (uploadError) {
+          console.error('Supabase storage upload error:', uploadError);
+          showToast('Upload to shared storage failed — check connection');
+        } else {
           const { data: pub } = supabase.storage.from('gallery').getPublicUrl(path);
-          if (pub?.publicUrl) imageUrl = pub.publicUrl;
+          if (pub?.publicUrl) {
+            imageUrl = pub.publicUrl;
+            uploadedPublicUrl = pub.publicUrl;
+          }
         }
       }
 
@@ -467,25 +513,39 @@ export function SpaceProvider({ children }) {
         ...prev,
         gallery_photos: [newPhoto, ...prev.gallery_photos],
       }));
-      showToast('Saved to Our Gallery');
 
       if (isSupabaseConfigured && supabase) {
         const { id: _localId, ...payload } = newPhoto;
-        const { data: inserted } = await supabase
+        const { data: inserted, error: insertError } = await supabase
           .from('gallery_photos')
           .insert(payload)
           .select('*')
           .single();
-        if (inserted) {
+        if (insertError) {
+          console.error('Supabase gallery_photos insert error:', insertError);
+          showToast('Photo saved locally only — check Supabase connection');
+        } else if (inserted) {
           setData((prev) => ({
             ...prev,
             gallery_photos: prev.gallery_photos.map((p) => (p.id === newPhoto.id ? inserted : p)),
           }));
+          showToast(uploadedPublicUrl ? 'Shared to Our Gallery!' : 'Saved to Our Gallery');
         }
+      } else {
+        showToast('Saved to Our Gallery');
+      }
+
+      if (partnerUser?.id && activeUser?.display_name) {
+        sendPartnerPush({
+          recipientId: partnerUser.id,
+          title: `${activeUser.display_name} added a photo`,
+          body: caption.trim() || 'Open Our Gallery to see it',
+          url: '/?tab=gallery',
+        });
       }
       return newPhoto;
     },
-    [activeUser, showToast]
+    [activeUser, partnerUser?.id, showToast]
   );
 
   const toggleFavoritePhoto = useCallback(
@@ -760,6 +820,8 @@ export function SpaceProvider({ children }) {
   const value = {
     isSupabaseConfigured,
     loading,
+    syncing,
+    refreshSpace,
     toast,
     showToast,
     showSplash,

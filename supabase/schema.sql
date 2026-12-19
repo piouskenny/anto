@@ -157,11 +157,11 @@ insert into public.space_settings (id, passcode)
 values (1, '2563')
 on conflict (id) do nothing;
 
--- Seed Anthonia & Kehinde profiles
+-- Seed Anthonia & Ayomi profiles
 insert into public.profiles (id, email, display_name, current_mood)
 values
   ('11111111-1111-4111-8111-111111111111', 'anthonia@ourspace.local', 'Anthonia', 'Listening to music'),
-  ('22222222-2222-4222-8222-222222222222', 'kehinde@ourspace.local', 'Kehinde', 'Thinking of you')
+  ('22222222-2222-4222-8222-222222222222', 'ayomi@ourspace.local', 'Ayomi', 'Thinking of you')
 on conflict (email) do nothing;
 
 -- Create public Gallery storage bucket & access policies (idempotent)

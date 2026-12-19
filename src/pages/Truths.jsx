@@ -10,6 +10,7 @@ import {
 import { useSpace } from '../context/SpaceContext';
 import { TRUTH_CATEGORIES } from '../lib/seedData';
 import BackButton from '../components/BackButton';
+import ModalPortal from '../components/ModalPortal';
 
 export default function Truths({ onBack }) {
   const { truthPrompts, toggleTruthUsed, resetTruths, addTruthPrompt } = useSpace();
@@ -185,10 +186,11 @@ export default function Truths({ onBack }) {
 
       {/* Add Prompt Modal */}
       {showAdd && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setShowAdd(false)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setShowAdd(false)}
+          >
           <form
             onSubmit={handleAddSubmit}
             onClick={(e) => e.stopPropagation()}
@@ -239,6 +241,7 @@ export default function Truths({ onBack }) {
             </button>
           </form>
         </div>
+        </ModalPortal>
       )}
     </div>
   );

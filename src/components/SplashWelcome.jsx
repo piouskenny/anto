@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Heart, Sparkles } from 'lucide-react';
 import anthoniaPortrait from '../assets/anthonia-portrait.jpeg';
 
-export default function SplashWelcome({ roleName = 'Anthonia', partnerName = 'Kehinde', onFinish }) {
+export default function SplashWelcome({ roleName = 'Anthonia', partnerName = 'Ayomi', onFinish }) {
   const [fading, setFading] = useState(false);
 
   const handleEnter = () => {

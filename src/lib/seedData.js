@@ -125,8 +125,8 @@ export function createInitialLocalState() {
       },
       {
         id: PROFILE_IDS.kehinde,
-        email: 'kehinde@ourspace.local',
-        display_name: 'Kehinde',
+        email: 'ayomi@ourspace.local',
+        display_name: 'Ayomi',
         avatar_url: null,
         current_mood: 'Thinking of you',
         updated_at: new Date().toISOString(),
@@ -248,7 +248,7 @@ export function createInitialLocalState() {
         title: 'Cozy cinema night + caramel popcorn',
         note_or_link: 'Window seats or back row for the next movie out',
         category: 'Date Idea',
-        is_claimed: true,
+        is_claimed: false,
         created_at: new Date(Date.now() - 86400000).toISOString(),
       },
       {

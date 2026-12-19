@@ -27,7 +27,7 @@ export default function AuthGate() {
           <div>
             <h1 className="text-xl font-bold text-theme-primary">Our Space</h1>
             <p className="text-xs font-medium text-theme-secondary">
-              Private corner for Anthonia &amp; Kehinde
+              Private corner for Anthonia &amp; Ayomi
             </p>
           </div>
         </div>
@@ -35,7 +35,7 @@ export default function AuthGate() {
         <div className="mb-5 grid grid-cols-2 gap-3">
           {[
             { id: 'anthonia', name: 'Anthonia', sub: 'Her device' },
-            { id: 'kehinde', name: 'Kehinde', sub: 'His device' },
+            { id: 'kehinde', name: 'Ayomi', sub: 'His device' },
           ].map((person) => {
             const active = selectedRole === person.id;
             return (

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Sparkles, X } from 'lucide-react';
 import { MOOD_OPTIONS } from '../lib/seedData';
 import { useSpace } from '../context/SpaceContext';
+import ModalPortal from './ModalPortal';
 
 export default function MoodPill() {
   const { activeUser, partnerUser, updateMood } = useSpace();
@@ -36,10 +37,11 @@ export default function MoodPill() {
       </div>
 
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
-          onClick={() => setOpen(false)}
-        >
+        <ModalPortal>
+          <div
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
+            onClick={() => setOpen(false)}
+          >
           <div
             className="w-full max-w-sm our-glass-modal p-5 animate-fade-up"
             onClick={(e) => e.stopPropagation()}
@@ -87,7 +89,8 @@ export default function MoodPill() {
               })}
             </div>
           </div>
-        </div>
+          </div>
+        </ModalPortal>
       )}
     </>
   );

@@ -186,7 +186,7 @@ export default function More({ onNavigate, onBack }) {
         <div className="grid grid-cols-2 gap-2.5">
           {[
             { id: 'anthonia', label: "Anthonia's View" },
-            { id: 'kehinde', label: "Kehinde's View" },
+            { id: 'kehinde', label: "Ayomi's View" },
           ].map((role) => (
             <button
               key={role.id}

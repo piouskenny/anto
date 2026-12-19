@@ -29,9 +29,9 @@ export default function AvatarBadge({ person = 'anthonia', size = 'md', classNam
   return (
     <div
       className={`flex shrink-0 items-center justify-center rounded-2xl border-2 border-white/60 bg-gradient-to-br from-indigo-600 to-rose-500 font-extrabold text-white shadow-md backdrop-blur-md ${sizeCls} ${className}`}
-      aria-label="Kehinde"
+      aria-label="Ayomi"
     >
-      K
+      A
     </div>
   );
 }
