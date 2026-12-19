@@ -1,0 +1,136 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Heart,
+  Image as ImageIcon,
+  PenTool,
+  Mail,
+  Gift,
+  Sparkles,
+} from 'lucide-react';
+import { useSpace } from '../context/SpaceContext';
+import AvatarBadge from '../components/AvatarBadge';
+import LoveQuoteCard from '../components/LoveQuoteCard';
+import MoodPill from '../components/MoodPill';
+import SongOfTheDayCard from '../components/SongOfTheDayCard';
+import FeatureCard from '../components/FeatureCard';
+
+export default function Home({ onNavigate }) {
+  const {
+    activeUser,
+    partnerUser,
+    songs,
+    galleryPhotos,
+    letters,
+    wishlistItems,
+    truthPrompts,
+  } = useSpace();
+
+  const defaultSong = useMemo(() => {
+    if (!songs.length) return null;
+    const today = new Date().toISOString().slice(0, 10);
+    return songs.find((s) => s.featured_date === today) || songs[0];
+  }, [songs]);
+
+  const [featuredSongId, setFeaturedSongId] = useState(null);
+
+  const displayedSong = useMemo(() => {
+    if (!songs.length) return null;
+    if (featuredSongId) {
+      const found = songs.find((s) => s.id === featuredSongId);
+      if (found) return found;
+    }
+    return defaultSong;
+  }, [songs, featuredSongId, defaultSong]);
+
+  const handleShuffleSong = () => {
+    if (songs.length <= 1) return;
+    const others = songs.filter((s) => s.id !== displayedSong?.id);
+    const pick = others[Math.floor(Math.random() * others.length)];
+    if (pick) setFeaturedSongId(pick.id);
+  };
+
+  const unreadOrUnlockedLetters = letters.length;
+  const unclaimedGifts = wishlistItems.filter((item) => !item.is_claimed).length;
+  const unusedTruths = truthPrompts.filter((t) => !t.is_used).length;
+
+  return (
+    <div className="space-y-5 animate-fade-up">
+      {/* Header */}
+      <header className="flex items-start justify-between gap-3 pt-1">
+        <div className="min-w-0">
+          <div className="our-glass-pill mb-2 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#2563EB]">
+            <Heart className="h-3 w-3 fill-[#2563EB]" />
+            <span>Our Space</span>
+          </div>
+          <h1 className="text-[28px] leading-tight font-extrabold tracking-tight text-[#1E293B]">
+            Hey {activeUser?.display_name || 'Anthonia'}
+          </h1>
+          <p className="mt-0.5 text-sm font-medium text-[#64748B]">
+            Your space with {partnerUser?.display_name || 'Kehinde'}
+          </p>
+        </div>
+
+        <AvatarBadge person="anthonia" size="lg" className="mt-1" />
+      </header>
+
+      {/* Mood Pill */}
+      <MoodPill />
+
+      {/* Random Love Quote */}
+      <LoveQuoteCard />
+
+      {/* Featured Song of the Day */}
+      <SongOfTheDayCard
+        song={displayedSong}
+        onShuffle={handleShuffleSong}
+        onOpenMusic={() => onNavigate('music')}
+      />
+
+      {/* Stacked Feature Cards */}
+      <section className="space-y-3 pt-1">
+        <h2 className="px-1 text-xs font-bold uppercase tracking-wider text-[#64748B]">
+          Explore Together
+        </h2>
+
+        <FeatureCard
+          icon={ImageIcon}
+          title="Our Gallery"
+          subtitle="Upload & share our favorite pictures"
+          badge={galleryPhotos.length > 0 ? galleryPhotos.length : null}
+          onClick={() => onNavigate('gallery')}
+        />
+
+        <FeatureCard
+          icon={PenTool}
+          title="Whiteboard"
+          subtitle="Draw something together"
+          onClick={() => onNavigate('whiteboard')}
+        />
+
+        <FeatureCard
+          icon={Mail}
+          title="Love Letters"
+          subtitle="Your messages to each other"
+          badge={unreadOrUnlockedLetters > 0 ? unreadOrUnlockedLetters : null}
+          onClick={() => onNavigate('letters')}
+        />
+
+        <FeatureCard
+          icon={Gift}
+          title="Gift Ideas & Wishlist"
+          subtitle="Never forget what they'd love"
+          badge={unclaimedGifts > 0 ? `${unclaimedGifts} open` : null}
+          onClick={() => onNavigate('wishlist')}
+        />
+
+        <FeatureCard
+          icon={Sparkles}
+          title="Truths & Games"
+          subtitle="Playful, deep & late-night prompts"
+          badge={unusedTruths > 0 ? `${unusedTruths} left` : null}
+          onClick={() => onNavigate('truths')}
+        />
+      </section>
+    </div>
+  );
+}

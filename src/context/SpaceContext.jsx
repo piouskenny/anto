@@ -1,0 +1,680 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
+import { createInitialLocalState, PROFILE_IDS } from '../lib/seedData';
+import { compressImage } from '../lib/compressImage';
+import { buildSpotifySearchUrl, normalizeSpotifyTrackUrl } from '../lib/spotify';
+
+const STORAGE_KEY = 'our_space_data_v1';
+const SESSION_KEY = 'our_space_session_v1';
+
+const SpaceContext = createContext(null);
+
+function loadLocalData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const seeded = createInitialLocalState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+      return seeded;
+    }
+    const parsed = JSON.parse(raw);
+    const defaults = createInitialLocalState();
+    return {
+      ...defaults,
+      ...parsed,
+      settings: { ...defaults.settings, ...(parsed.settings || {}) },
+    };
+  } catch {
+    return createInitialLocalState();
+  }
+}
+
+function loadSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return { isUnlocked: false, role: 'anthonia' };
+    const parsed = JSON.parse(raw);
+    return {
+      isUnlocked: Boolean(parsed.isUnlocked),
+      role: parsed.role === 'kehinde' ? 'kehinde' : 'anthonia',
+    };
+  } catch {
+    return { isUnlocked: false, role: 'anthonia' };
+  }
+}
+
+export function SpaceProvider({ children }) {
+  const [data, setData] = useState(loadLocalData);
+  const [session, setSession] = useState(loadSession);
+  const [showSplash, setShowSplash] = useState(true);
+  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [toast, setToast] = useState(null);
+
+  const showToast = useCallback((message, type = 'info') => {
+    const id = Date.now();
+    setToast({ id, message, type });
+    setTimeout(() => {
+      setToast((prev) => (prev && prev.id === id ? null : prev));
+    }, 2800);
+  }, []);
+
+  // Persist local cache whenever state updates
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Ignore storage quota errors in local mode
+    }
+  }, [data]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    } catch {
+      // Ignore
+    }
+  }, [session]);
+
+  const fetchSupabaseAll = useCallback(async () => {
+    if (!isSupabaseConfigured || !supabase) {
+      setLoading(false);
+      return;
+    }
+    try {
+      const [
+        profilesRes,
+        songsRes,
+        photosRes,
+        lettersRes,
+        wishlistRes,
+        truthsRes,
+        wbRes,
+        settingsRes,
+      ] = await Promise.all([
+        supabase.from('profiles').select('*'),
+        supabase.from('songs').select('*').order('created_at', { ascending: false }),
+        supabase.from('gallery_photos').select('*').order('created_at', { ascending: false }),
+        supabase.from('letters').select('*').order('created_at', { ascending: false }),
+        supabase.from('wishlist_items').select('*').order('created_at', { ascending: false }),
+        supabase.from('truth_prompts').select('*').order('created_at', { ascending: true }),
+        supabase.from('whiteboard_state').select('*').eq('id', 1).maybeSingle(),
+        supabase.from('space_settings').select('*').eq('id', 1).maybeSingle(),
+      ]);
+
+      const defaults = createInitialLocalState();
+
+      // Seed truth_prompts if Supabase table is empty
+      let truths = truthsRes.data || [];
+      if (!truthsRes.error && truths.length === 0) {
+        const seedRows = defaults.truth_prompts.map(({ category, question_text, is_used }) => ({
+          category,
+          question_text,
+          is_used,
+        }));
+        const inserted = await supabase.from('truth_prompts').insert(seedRows).select('*');
+        if (inserted.data) truths = inserted.data;
+      }
+
+      setData((prev) => ({
+        profiles: profilesRes.data?.length ? profilesRes.data : prev.profiles,
+        songs: songsRes.data || prev.songs,
+        gallery_photos: photosRes.data || prev.gallery_photos,
+        letters: lettersRes.data || prev.letters,
+        wishlist_items: wishlistRes.data || prev.wishlist_items,
+        truth_prompts: truths.length ? truths : prev.truth_prompts,
+        whiteboard_state: wbRes.data || prev.whiteboard_state,
+        settings: settingsRes.data
+          ? { ...prev.settings, ...settingsRes.data }
+          : prev.settings,
+      }));
+    } catch (err) {
+      console.error('Supabase sync fallback:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSupabaseAll();
+
+    if (!isSupabaseConfigured || !supabase) return undefined;
+
+    const channel = supabase
+      .channel('our-space-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, fetchSupabaseAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'whiteboard_state' }, (payload) => {
+        if (payload.new) {
+          setData((prev) => ({ ...prev, whiteboard_state: payload.new }));
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'songs' }, fetchSupabaseAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'gallery_photos' }, fetchSupabaseAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'letters' }, fetchSupabaseAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'wishlist_items' }, fetchSupabaseAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'truth_prompts' }, fetchSupabaseAll)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'space_settings' }, fetchSupabaseAll)
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchSupabaseAll]);
+
+  const activeUser = useMemo(() => {
+    const id = PROFILE_IDS[session.role];
+    return (
+      data.profiles.find((p) => p.id === id) ||
+      data.profiles.find((p) => p.display_name.toLowerCase() === session.role) ||
+      data.profiles[0]
+    );
+  }, [data.profiles, session.role]);
+
+  const partnerUser = useMemo(() => {
+    const partnerRole = session.role === 'anthonia' ? 'kehinde' : 'anthonia';
+    const id = PROFILE_IDS[partnerRole];
+    return (
+      data.profiles.find((p) => p.id === id) ||
+      data.profiles.find((p) => p.display_name.toLowerCase() === partnerRole) ||
+      data.profiles[1]
+    );
+  }, [data.profiles, session.role]);
+
+  const unlockSpace = useCallback(
+    (passcode, role) => {
+      const expected = data.settings?.passcode || import.meta.env.VITE_SPACE_PASSCODE || '2563';
+      if (passcode.trim() !== expected) {
+        return false;
+      }
+      setSession({ isUnlocked: true, role });
+      return true;
+    },
+    [data.settings?.passcode]
+  );
+
+  const switchRole = useCallback(
+    (role) => {
+      setSession((prev) => ({ ...prev, role }));
+      showToast(`Switched view to ${role === 'anthonia' ? 'Anthonia' : 'Kehinde'}`);
+    },
+    [showToast]
+  );
+
+  const lockSpace = useCallback(() => {
+    setSession((prev) => ({ ...prev, isUnlocked: false }));
+  }, []);
+
+  const updateMood = useCallback(
+    async (mood) => {
+      if (!activeUser) return;
+      const updatedAt = new Date().toISOString();
+
+      setData((prev) => ({
+        ...prev,
+        profiles: prev.profiles.map((p) =>
+          p.id === activeUser.id ? { ...p, current_mood: mood, updated_at: updatedAt } : p
+        ),
+      }));
+      showToast(`Mood updated to "${mood}"`);
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase
+          .from('profiles')
+          .update({ current_mood: mood, updated_at: updatedAt })
+          .eq('id', activeUser.id);
+      }
+    },
+    [activeUser, showToast]
+  );
+
+  const updateSettings = useCallback(
+    async (patch) => {
+      const updatedAt = new Date().toISOString();
+      setData((prev) => ({
+        ...prev,
+        settings: { ...prev.settings, ...patch, updated_at: updatedAt },
+      }));
+      showToast('Space settings saved');
+
+      if (isSupabaseConfigured && supabase) {
+        const dbPatch = {};
+        if (patch.passcode !== undefined) dbPatch.passcode = patch.passcode;
+        if (Object.keys(dbPatch).length > 0) {
+          dbPatch.updated_at = updatedAt;
+          await supabase.from('space_settings').upsert({ id: 1, ...dbPatch });
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const addSong = useCallback(
+    async ({ title, artist, spotify_url, cover_url, note, vibe_tag, setAsToday }) => {
+      const cleanTitle = title.trim();
+      const cleanArtist = artist.trim();
+      const cleanUrl = spotify_url?.trim()
+        ? normalizeSpotifyTrackUrl(spotify_url)
+        : buildSpotifySearchUrl(cleanTitle, cleanArtist);
+      const today = new Date().toISOString().slice(0, 10);
+      const newSong = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `song-${Date.now()}`,
+        title: cleanTitle,
+        artist: cleanArtist,
+        spotify_url: cleanUrl,
+        cover_url: cover_url?.trim() || '',
+        note: note?.trim() || '',
+        vibe_tag: vibe_tag || 'Love',
+        featured_date: setAsToday ? today : null,
+        added_by: activeUser?.id || null,
+        created_at: new Date().toISOString(),
+      };
+
+      setData((prev) => ({
+        ...prev,
+        songs: [newSong, ...prev.songs],
+      }));
+      showToast(setAsToday ? 'Set as Love Song of the Day!' : 'Track added to Music Lounge');
+
+      if (isSupabaseConfigured && supabase) {
+        const { id: _localId, ...payload } = newSong;
+        const { data: inserted, error } = await supabase
+          .from('songs')
+          .insert(payload)
+          .select('*')
+          .single();
+        if (error) {
+          console.error('Supabase addSong error:', error);
+          showToast('Saved locally — check Supabase songs table permissions');
+        } else if (inserted) {
+          setData((prev) => ({
+            ...prev,
+            songs: prev.songs.map((s) => (s.id === newSong.id ? inserted : s)),
+          }));
+        }
+      }
+      return newSong;
+    },
+    [activeUser, showToast]
+  );
+
+  const deleteSong = useCallback(
+    async (songId) => {
+      setData((prev) => ({
+        ...prev,
+        songs: prev.songs.filter((s) => s.id !== songId),
+      }));
+      showToast('Track removed');
+
+      if (isSupabaseConfigured && supabase) {
+        const { error } = await supabase.from('songs').delete().eq('id', songId);
+        if (error) {
+          console.error('Supabase deleteSong error:', error);
+          showToast('Could not sync song removal to Supabase');
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const uploadPhoto = useCallback(
+    async (fileOrDataUrl, caption = '') => {
+      let imageUrl = '';
+      let blobToUpload = null;
+      let fileExt = 'jpg';
+
+      if (typeof fileOrDataUrl === 'string') {
+        imageUrl = fileOrDataUrl;
+        const res = await fetch(fileOrDataUrl);
+        blobToUpload = await res.blob();
+        fileExt = 'png';
+      } else {
+        const compressed = await compressImage(fileOrDataUrl, { maxWidth: 1200, quality: 0.8 });
+        imageUrl = compressed.dataUrl;
+        blobToUpload = compressed.blob;
+        fileExt = compressed.ext;
+      }
+
+      if (isSupabaseConfigured && supabase && blobToUpload) {
+        const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
+        const { error: uploadError } = await supabase.storage
+          .from('gallery')
+          .upload(path, blobToUpload, { contentType: blobToUpload.type || 'image/jpeg' });
+
+        if (!uploadError) {
+          const { data: pub } = supabase.storage.from('gallery').getPublicUrl(path);
+          if (pub?.publicUrl) imageUrl = pub.publicUrl;
+        }
+      }
+
+      const newPhoto = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `photo-${Date.now()}`,
+        image_url: imageUrl,
+        caption: caption.trim(),
+        uploaded_by: activeUser?.id || null,
+        is_favorite: false,
+        created_at: new Date().toISOString(),
+      };
+
+      setData((prev) => ({
+        ...prev,
+        gallery_photos: [newPhoto, ...prev.gallery_photos],
+      }));
+      showToast('Saved to Our Gallery');
+
+      if (isSupabaseConfigured && supabase) {
+        const { id: _localId, ...payload } = newPhoto;
+        const { data: inserted } = await supabase
+          .from('gallery_photos')
+          .insert(payload)
+          .select('*')
+          .single();
+        if (inserted) {
+          setData((prev) => ({
+            ...prev,
+            gallery_photos: prev.gallery_photos.map((p) => (p.id === newPhoto.id ? inserted : p)),
+          }));
+        }
+      }
+      return newPhoto;
+    },
+    [activeUser, showToast]
+  );
+
+  const toggleFavoritePhoto = useCallback(
+    async (photoId) => {
+      let nextFav = false;
+      setData((prev) => ({
+        ...prev,
+        gallery_photos: prev.gallery_photos.map((p) => {
+          if (p.id === photoId) {
+            nextFav = !p.is_favorite;
+            return { ...p, is_favorite: nextFav };
+          }
+          return p;
+        }),
+      }));
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('gallery_photos').update({ is_favorite: nextFav }).eq('id', photoId);
+      }
+    },
+    []
+  );
+
+  const deletePhoto = useCallback(
+    async (photoId) => {
+      setData((prev) => ({
+        ...prev,
+        gallery_photos: prev.gallery_photos.filter((p) => p.id !== photoId),
+      }));
+      showToast('Photo removed from vault');
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('gallery_photos').delete().eq('id', photoId);
+      }
+    },
+    [showToast]
+  );
+
+  const addLetter = useCallback(
+    async ({ title, body, unlock_date }) => {
+      const newLetter = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `letter-${Date.now()}`,
+        sender_id: activeUser?.id || null,
+        title: title.trim(),
+        body: body.trim(),
+        unlock_date: unlock_date || null,
+        created_at: new Date().toISOString(),
+      };
+
+      setData((prev) => ({
+        ...prev,
+        letters: [newLetter, ...prev.letters],
+      }));
+      showToast(unlock_date ? `Time-locked until ${unlock_date}` : 'Love letter sent!');
+
+      if (isSupabaseConfigured && supabase) {
+        const { id: _localId, ...payload } = newLetter;
+        const { data: inserted } = await supabase.from('letters').insert(payload).select('*').single();
+        if (inserted) {
+          setData((prev) => ({
+            ...prev,
+            letters: prev.letters.map((l) => (l.id === newLetter.id ? inserted : l)),
+          }));
+        }
+      }
+      return newLetter;
+    },
+    [activeUser, showToast]
+  );
+
+  const deleteLetter = useCallback(
+    async (letterId) => {
+      setData((prev) => ({
+        ...prev,
+        letters: prev.letters.filter((l) => l.id !== letterId),
+      }));
+      showToast('Letter removed');
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('letters').delete().eq('id', letterId);
+      }
+    },
+    [showToast]
+  );
+
+  const addWishlistItem = useCallback(
+    async ({ title, note_or_link, category, user_id }) => {
+      const newItem = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `wish-${Date.now()}`,
+        user_id: user_id || activeUser?.id || null,
+        title: title.trim(),
+        note_or_link: note_or_link?.trim() || '',
+        category: category || 'Gift Idea',
+        is_claimed: false,
+        created_at: new Date().toISOString(),
+      };
+
+      setData((prev) => ({
+        ...prev,
+        wishlist_items: [newItem, ...prev.wishlist_items],
+      }));
+      showToast('Added to wishlist');
+
+      if (isSupabaseConfigured && supabase) {
+        const { id: _localId, ...payload } = newItem;
+        const { data: inserted } = await supabase
+          .from('wishlist_items')
+          .insert(payload)
+          .select('*')
+          .single();
+        if (inserted) {
+          setData((prev) => ({
+            ...prev,
+            wishlist_items: prev.wishlist_items.map((w) => (w.id === newItem.id ? inserted : w)),
+          }));
+        }
+      }
+    },
+    [activeUser, showToast]
+  );
+
+  const toggleWishlistClaim = useCallback(
+    async (itemId) => {
+      let nextClaimed = false;
+      setData((prev) => ({
+        ...prev,
+        wishlist_items: prev.wishlist_items.map((w) => {
+          if (w.id === itemId) {
+            nextClaimed = !w.is_claimed;
+            return { ...w, is_claimed: nextClaimed };
+          }
+          return w;
+        }),
+      }));
+      showToast(nextClaimed ? 'Quietly marked as claimed' : 'Unclaimed');
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase
+          .from('wishlist_items')
+          .update({ is_claimed: nextClaimed })
+          .eq('id', itemId);
+      }
+    },
+    [showToast]
+  );
+
+  const deleteWishlistItem = useCallback(
+    async (itemId) => {
+      setData((prev) => ({
+        ...prev,
+        wishlist_items: prev.wishlist_items.filter((w) => w.id !== itemId),
+      }));
+      showToast('Item removed');
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('wishlist_items').delete().eq('id', itemId);
+      }
+    },
+    [showToast]
+  );
+
+  const toggleTruthUsed = useCallback(async (promptId) => {
+    let nextUsed = false;
+    setData((prev) => ({
+      ...prev,
+      truth_prompts: prev.truth_prompts.map((t) => {
+        if (t.id === promptId) {
+          nextUsed = !t.is_used;
+          return { ...t, is_used: nextUsed };
+        }
+        return t;
+      }),
+    }));
+
+    if (isSupabaseConfigured && supabase) {
+      await supabase.from('truth_prompts').update({ is_used: nextUsed }).eq('id', promptId);
+    }
+  }, []);
+
+  const resetTruths = useCallback(
+    async (category = 'All') => {
+      setData((prev) => ({
+        ...prev,
+        truth_prompts: prev.truth_prompts.map((t) =>
+          category === 'All' || t.category === category ? { ...t, is_used: false } : t
+        ),
+      }));
+      showToast('Deck reshuffled');
+
+      if (isSupabaseConfigured && supabase) {
+        let query = supabase.from('truth_prompts').update({ is_used: false });
+        if (category !== 'All') query = query.eq('category', category);
+        else query = query.neq('id', '00000000-0000-0000-0000-000000000000');
+        await query;
+      }
+    },
+    [showToast]
+  );
+
+  const addTruthPrompt = useCallback(
+    async ({ category, question_text }) => {
+      const newPrompt = {
+        id: crypto.randomUUID ? crypto.randomUUID() : `tp-${Date.now()}`,
+        category,
+        question_text: question_text.trim(),
+        is_used: false,
+        created_at: new Date().toISOString(),
+      };
+      setData((prev) => ({
+        ...prev,
+        truth_prompts: [newPrompt, ...prev.truth_prompts],
+      }));
+      showToast('Prompt added to deck');
+
+      if (isSupabaseConfigured && supabase) {
+        const { id: _localId, ...payload } = newPrompt;
+        const { data: inserted } = await supabase
+          .from('truth_prompts')
+          .insert(payload)
+          .select('*')
+          .single();
+        if (inserted) {
+          setData((prev) => ({
+            ...prev,
+            truth_prompts: prev.truth_prompts.map((t) => (t.id === newPrompt.id ? inserted : t)),
+          }));
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const saveWhiteboard = useCallback(
+    async (canvasDataUrl, silent = false) => {
+      const updatedAt = new Date().toISOString();
+      const nextState = {
+        id: 1,
+        canvas_data_url: canvasDataUrl,
+        updated_by: activeUser?.id || null,
+        updated_at: updatedAt,
+      };
+      setData((prev) => ({
+        ...prev,
+        whiteboard_state: nextState,
+      }));
+      if (!silent) showToast('Doodle synced!');
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.from('whiteboard_state').upsert(nextState);
+      }
+    },
+    [activeUser, showToast]
+  );
+
+  const value = {
+    isSupabaseConfigured,
+    loading,
+    toast,
+    showToast,
+    showSplash,
+    dismissSplash: () => setShowSplash(false),
+    session,
+    unlockSpace,
+    switchRole,
+    lockSpace,
+    activeUser,
+    partnerUser,
+    profiles: data.profiles,
+    settings: data.settings,
+    songs: data.songs,
+    galleryPhotos: data.gallery_photos,
+    letters: data.letters,
+    wishlistItems: data.wishlist_items,
+    truthPrompts: data.truth_prompts,
+    whiteboardState: data.whiteboard_state,
+    updateMood,
+    updateSettings,
+    addSong,
+    deleteSong,
+    uploadPhoto,
+    toggleFavoritePhoto,
+    deletePhoto,
+    addLetter,
+    deleteLetter,
+    addWishlistItem,
+    toggleWishlistClaim,
+    deleteWishlistItem,
+    toggleTruthUsed,
+    resetTruths,
+    addTruthPrompt,
+    saveWhiteboard,
+  };
+
+  return <SpaceContext.Provider value={value}>{children}</SpaceContext.Provider>;
+}
+
+export function useSpace() {
+  const ctx = useContext(SpaceContext);
+  if (!ctx) throw new Error('useSpace must be used within SpaceProvider');
+  return ctx;
+}
