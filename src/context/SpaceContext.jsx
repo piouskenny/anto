@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { isSupabaseConfigured, supabase } from '../lib/supabaseClient';
 import { createInitialLocalState, PROFILE_IDS } from '../lib/seedData';
 import { compressImage } from '../lib/compressImage';
-import { buildSpotifySearchUrl, normalizeSpotifyTrackUrl } from '../lib/spotify';
+import { buildSpotifySearchUrl, getLocalTodayISO, normalizeSpotifyTrackUrl } from '../lib/spotify';
 import {
   getExistingPushSubscription,
   isPushSupported,
@@ -393,7 +393,7 @@ export function SpaceProvider({ children }) {
       const cleanUrl = spotify_url?.trim()
         ? normalizeSpotifyTrackUrl(spotify_url)
         : buildSpotifySearchUrl(cleanTitle, cleanArtist);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getLocalTodayISO();
       const newSong = {
         id: crypto.randomUUID ? crypto.randomUUID() : `song-${Date.now()}`,
         title: cleanTitle,
@@ -464,40 +464,68 @@ export function SpaceProvider({ children }) {
   );
 
   const uploadPhoto = useCallback(
-    async (fileOrDataUrl, caption = '') => {
+    async (fileOrPayload, caption = '') => {
       let imageUrl = '';
       let blobToUpload = null;
       let fileExt = 'jpg';
 
-      if (typeof fileOrDataUrl === 'string') {
-        imageUrl = fileOrDataUrl;
-        const res = await fetch(fileOrDataUrl);
+      if (typeof fileOrPayload === 'string') {
+        imageUrl = fileOrPayload;
+        const res = await fetch(fileOrPayload);
         blobToUpload = await res.blob();
         fileExt = 'png';
-      } else {
-        const compressed = await compressImage(fileOrDataUrl, { maxWidth: 1200, quality: 0.8 });
-        imageUrl = compressed.dataUrl;
-        blobToUpload = compressed.blob;
-        fileExt = compressed.ext;
+      } else if (fileOrPayload && fileOrPayload.blob && fileOrPayload.dataUrl) {
+        imageUrl = fileOrPayload.dataUrl;
+        blobToUpload = fileOrPayload.blob;
+        fileExt = fileOrPayload.ext || 'jpg';
+      } else if (fileOrPayload instanceof File || fileOrPayload instanceof Blob) {
+        try {
+          const compressed = await compressImage(fileOrPayload, { maxWidth: 1200, quality: 0.8 });
+          if (compressed?.blob) {
+            imageUrl = compressed.dataUrl;
+            blobToUpload = compressed.blob;
+            fileExt = compressed.ext;
+          } else {
+            blobToUpload = fileOrPayload;
+            fileExt = fileOrPayload.name?.split('.').pop()?.toLowerCase() || 'jpg';
+          }
+        } catch {
+          blobToUpload = fileOrPayload;
+          fileExt = fileOrPayload.name?.split('.').pop()?.toLowerCase() || 'jpg';
+        }
+      }
+
+      if (!blobToUpload) {
+        showToast('Could not read photo — please try another image');
+        return null;
       }
 
       let uploadedPublicUrl = '';
-      if (isSupabaseConfigured && supabase && blobToUpload) {
+      if (isSupabaseConfigured && supabase) {
         const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${fileExt}`;
         const { error: uploadError } = await supabase.storage
           .from('gallery')
-          .upload(path, blobToUpload, { contentType: blobToUpload.type || 'image/jpeg' });
+          .upload(path, blobToUpload, {
+            contentType: blobToUpload.type || 'image/jpeg',
+            upsert: false,
+          });
 
         if (uploadError) {
           console.error('Supabase storage upload error:', uploadError);
-          showToast('Upload to shared storage failed — check connection');
-        } else {
-          const { data: pub } = supabase.storage.from('gallery').getPublicUrl(path);
-          if (pub?.publicUrl) {
-            imageUrl = pub.publicUrl;
-            uploadedPublicUrl = pub.publicUrl;
-          }
+          showToast('Upload to shared storage failed — please try again');
+          return null;
         }
+        const { data: pub } = supabase.storage.from('gallery').getPublicUrl(path);
+        if (pub?.publicUrl) {
+          imageUrl = pub.publicUrl;
+          uploadedPublicUrl = pub.publicUrl;
+        }
+      } else if (!imageUrl) {
+        imageUrl = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(blobToUpload);
+        });
       }
 
       const newPhoto = {
@@ -523,8 +551,14 @@ export function SpaceProvider({ children }) {
           .single();
         if (insertError) {
           console.error('Supabase gallery_photos insert error:', insertError);
-          showToast('Photo saved locally only — check Supabase connection');
-        } else if (inserted) {
+          showToast('Could not save photo to shared gallery');
+          setData((prev) => ({
+            ...prev,
+            gallery_photos: prev.gallery_photos.filter((p) => p.id !== newPhoto.id),
+          }));
+          return null;
+        }
+        if (inserted) {
           setData((prev) => ({
             ...prev,
             gallery_photos: prev.gallery_photos.map((p) => (p.id === newPhoto.id ? inserted : p)),

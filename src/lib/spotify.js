@@ -22,6 +22,40 @@ export function buildSpotifySearchUrl(title, artist) {
   return `https://open.spotify.com/search/${query}`;
 }
 
+export function getLocalTodayISO() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Picks today's Love Song of the Day:
+ * 1. Any song explicitly pinned for today (`featured_date === today`)
+ * 2. Otherwise rotates automatically each day across the shared library
+ *    deterministically so both partners see the exact same daily song.
+ */
+export function pickSongOfTheDay(songs) {
+  if (!songs || songs.length === 0) return null;
+  const today = getLocalTodayISO();
+  const pinnedToday = songs.find((s) => s.featured_date === today);
+  if (pinnedToday) return pinnedToday;
+
+  const ordered = [...songs].sort((a, b) => {
+    const ta = a.created_at ? new Date(a.created_at).getTime() : 0;
+    const tb = b.created_at ? new Date(b.created_at).getTime() : 0;
+    if (ta !== tb) return ta - tb;
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  const now = new Date();
+  const localDayNumber = Math.floor(
+    Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000
+  );
+  return ordered[localDayNumber % ordered.length];
+}
+
 /**
  * Fetches track metadata & album thumbnail via Spotify's public oEmbed endpoint (no OAuth required).
  */

@@ -23,6 +23,7 @@ export default function Gallery({ onBack }) {
     deletePhoto,
     refreshSpace,
     syncing,
+    showToast,
   } = useSpace();
   const fileInputRef = useRef(null);
 
@@ -44,30 +45,56 @@ export default function Gallery({ onBack }) {
     if (!file) return;
     try {
       const compressed = await compressImage(file, { maxWidth: 1200, quality: 0.8 });
-      setDraftUpload({
-        file,
-        previewUrl: compressed.dataUrl,
-        sizeKB: compressed.sizeKB,
-        caption: '',
-      });
+      if (compressed?.blob) {
+        setDraftUpload({
+          file,
+          blob: compressed.blob,
+          ext: compressed.ext,
+          previewUrl: compressed.dataUrl,
+          sizeKB: compressed.sizeKB,
+          caption: '',
+        });
+      } else {
+        throw new Error('Blob generation returned null');
+      }
     } catch {
-      setDraftUpload({
-        file,
-        previewUrl: URL.createObjectURL(file),
-        sizeKB: Math.round(file.size / 1024),
-        caption: '',
-      });
+      const reader = new FileReader();
+      reader.onload = () => {
+        setDraftUpload({
+          file,
+          blob: file,
+          ext: file.name?.split('.').pop()?.toLowerCase() || 'jpg',
+          previewUrl: reader.result,
+          sizeKB: Math.round(file.size / 1024),
+          caption: '',
+        });
+      };
+      reader.readAsDataURL(file);
     }
     e.target.value = '';
   };
 
   const handleConfirmUpload = async (e) => {
     e.preventDefault();
-    if (!draftUpload?.file) return;
+    if (!draftUpload?.blob && !draftUpload?.file) return;
     setUploading(true);
     try {
-      await uploadPhoto(draftUpload.file, draftUpload.caption);
-      setDraftUpload(null);
+      const saved = await uploadPhoto(
+        draftUpload.blob
+          ? {
+              blob: draftUpload.blob,
+              dataUrl: draftUpload.previewUrl,
+              ext: draftUpload.ext,
+            }
+          : draftUpload.file,
+        draftUpload.caption
+      );
+      if (saved) {
+        setDraftUpload(null);
+      }
+    } catch (err) {
+      console.error('Upload error:', err);
+      showToast('Failed to save photo — please try again');
     } finally {
       setUploading(false);
     }
@@ -85,9 +112,11 @@ export default function Gallery({ onBack }) {
         <div className="flex items-center gap-2.5">
           <BackButton onClick={onBack} />
           <div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-theme-primary">Our Gallery</h1>
+            <h1 className="text-2xl font-extrabold tracking-tight text-theme-primary">
+              Our Gallery
+            </h1>
             <p className="text-xs font-medium text-theme-secondary">
-              Private vault &bull; auto-compressed
+              Shared vault &bull; synced between you two
             </p>
           </div>
         </div>
@@ -171,19 +200,20 @@ export default function Gallery({ onBack }) {
           )}
         </div>
       ) : (
-        <div className="columns-2 gap-3 space-y-3">
+        <div className="grid grid-cols-2 gap-3 items-start">
           {filteredPhotos.map((photo) => (
             <div
               key={photo.id}
               onClick={() => setSelectedPhoto(photo)}
-              className="our-card-interactive group relative break-inside-avoid overflow-hidden cursor-pointer"
+              className="our-card group relative overflow-hidden cursor-pointer transition active:scale-[0.98]"
             >
-              <img
-                src={photo.image_url}
-                alt={photo.caption || 'Shared memory'}
-                loading="lazy"
-                className="w-full object-cover transition duration-300 group-hover:scale-[1.02]"
-              />
+              <div className="relative aspect-[4/5] w-full overflow-hidden bg-slate-200/40">
+                <img
+                  src={photo.image_url}
+                  alt={photo.caption || 'Shared memory'}
+                  className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+                />
+              </div>
 
               <button
                 type="button"
@@ -192,7 +222,7 @@ export default function Gallery({ onBack }) {
                   e.stopPropagation();
                   toggleFavoritePhoto(photo.id);
                 }}
-                className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 backdrop-blur-md shadow-xs transition active:scale-90"
+                className="absolute top-2.5 right-2.5 flex h-8 w-8 items-center justify-center rounded-full bg-white/85 backdrop-blur-md shadow-xs transition active:scale-90"
               >
                 <Heart
                   className={`h-4 w-4 ${
@@ -201,13 +231,16 @@ export default function Gallery({ onBack }) {
                 />
               </button>
 
-              {photo.caption && (
-                <div className="px-3 py-2.5">
+              <div className="px-3 py-2.5">
+                {photo.caption ? (
                   <p className="line-clamp-2 text-xs font-semibold text-theme-primary">
                     {photo.caption}
                   </p>
-                </div>
-              )}
+                ) : null}
+                <p className="text-[10px] font-medium text-theme-secondary">
+                  by {getUploaderName(photo.uploaded_by)}
+                </p>
+              </div>
             </div>
           ))}
         </div>
@@ -220,58 +253,58 @@ export default function Gallery({ onBack }) {
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 backdrop-blur-md p-4"
             onClick={() => !uploading && setDraftUpload(null)}
           >
-          <form
-            onSubmit={handleConfirmUpload}
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm our-glass-modal p-5 space-y-4 animate-fade-up"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-theme-primary">Add to Our Gallery</h3>
-              <button
-                type="button"
-                onClick={() => setDraftUpload(null)}
-                className="our-glass-pill text-theme-secondary rounded-full p-1.5"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="relative overflow-hidden rounded-2xl bg-black/10 border border-white/20">
-              <img
-                src={draftUpload.previewUrl}
-                alt="Upload preview"
-                className="max-h-64 w-full object-contain"
-              />
-              <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-white/30 bg-slate-900/70 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
-                <CheckCircle2 className="h-3 w-3 text-emerald-300" />
-                Compressed ~{draftUpload.sizeKB} KB
-              </span>
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-semibold text-theme-secondary">
-                Caption (optional)
-              </label>
-              <input
-                type="text"
-                value={draftUpload.caption}
-                onChange={(e) =>
-                  setDraftUpload((prev) => ({ ...prev, caption: e.target.value }))
-                }
-                placeholder="Write a memory or note..."
-                className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={uploading}
-              className="our-glass-button flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-60"
+            <form
+              onSubmit={handleConfirmUpload}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm our-glass-modal p-5 space-y-4 animate-fade-up max-h-[88dvh] overflow-y-auto"
             >
-              {uploading ? 'Saving...' : 'Save to Vault'}
-            </button>
-          </form>
-        </div>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-theme-primary">Add to Our Gallery</h3>
+                <button
+                  type="button"
+                  onClick={() => !uploading && setDraftUpload(null)}
+                  className="our-glass-pill text-theme-secondary rounded-full p-1.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="relative overflow-hidden rounded-2xl bg-black/10 border border-white/20">
+                <img
+                  src={draftUpload.previewUrl}
+                  alt="Upload preview"
+                  className="max-h-64 w-full object-contain"
+                />
+                <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full border border-white/30 bg-slate-900/70 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur-md">
+                  <CheckCircle2 className="h-3 w-3 text-emerald-300" />
+                  Ready ~{draftUpload.sizeKB} KB
+                </span>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-theme-secondary">
+                  Caption (optional)
+                </label>
+                <input
+                  type="text"
+                  value={draftUpload.caption}
+                  onChange={(e) =>
+                    setDraftUpload((prev) => ({ ...prev, caption: e.target.value }))
+                  }
+                  placeholder="Write a memory or note..."
+                  className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={uploading}
+                className="our-glass-button flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold disabled:opacity-60"
+              >
+                {uploading ? 'Uploading...' : 'Save to Vault'}
+              </button>
+            </form>
+          </div>
         </ModalPortal>
       )}
 
@@ -282,78 +315,78 @@ export default function Gallery({ onBack }) {
             className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/92 p-4 backdrop-blur-md"
             onClick={() => setSelectedPhoto(null)}
           >
-          <div className="mx-auto flex w-full max-w-md items-center justify-between pt-2">
-            <div className="text-white">
-              <p className="text-xs font-bold">
-                Added by {getUploaderName(activeLightboxPhoto.uploaded_by)}
-              </p>
-              <p className="text-[11px] text-slate-400">
-                {new Date(activeLightboxPhoto.created_at).toLocaleDateString(undefined, {
-                  month: 'short',
-                  day: 'numeric',
-                  year: 'numeric',
-                })}
-              </p>
+            <div className="mx-auto flex w-full max-w-md items-center justify-between pt-2">
+              <div className="text-white">
+                <p className="text-xs font-bold">
+                  Added by {getUploaderName(activeLightboxPhoto.uploaded_by)}
+                </p>
+                <p className="text-[11px] text-slate-400">
+                  {new Date(activeLightboxPhoto.created_at).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPhoto(null)}
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <X className="h-5 w-5" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedPhoto(null)}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+
+            <div
+              className="mx-auto my-auto flex max-h-[70dvh] w-full max-w-md items-center justify-center"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X className="h-5 w-5" />
-            </button>
-          </div>
+              <img
+                src={activeLightboxPhoto.image_url}
+                alt={activeLightboxPhoto.caption || 'Gallery preview'}
+                className="max-h-[70dvh] w-auto rounded-3xl object-contain shadow-2xl"
+              />
+            </div>
 
-          <div
-            className="mx-auto my-auto flex max-h-[70dvh] w-full max-w-md items-center justify-center"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={activeLightboxPhoto.image_url}
-              alt={activeLightboxPhoto.caption || 'Gallery preview'}
-              className="max-h-[70dvh] w-auto rounded-3xl object-contain shadow-2xl"
-            />
-          </div>
+            <div
+              className="mx-auto w-full max-w-md rounded-3xl border border-white/15 bg-white/10 p-4 text-white backdrop-blur-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {activeLightboxPhoto.caption && (
+                <p className="mb-3 text-sm font-medium text-white/95">
+                  {activeLightboxPhoto.caption}
+                </p>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => toggleFavoritePhoto(activeLightboxPhoto.id)}
+                  className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition ${
+                    activeLightboxPhoto.is_favorite
+                      ? 'bg-rose-500 text-white'
+                      : 'bg-white/15 text-white hover:bg-white/25'
+                  }`}
+                >
+                  <Heart
+                    className={`h-4 w-4 ${activeLightboxPhoto.is_favorite ? 'fill-white' : ''}`}
+                  />
+                  {activeLightboxPhoto.is_favorite ? 'Favorited' : 'Favorite'}
+                </button>
 
-          <div
-            className="mx-auto w-full max-w-md rounded-3xl border border-white/15 bg-white/10 p-4 text-white backdrop-blur-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {activeLightboxPhoto.caption && (
-              <p className="mb-3 text-sm font-medium text-white/95">
-                {activeLightboxPhoto.caption}
-              </p>
-            )}
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={() => toggleFavoritePhoto(activeLightboxPhoto.id)}
-                className={`inline-flex items-center gap-2 rounded-2xl px-4 py-2 text-xs font-bold transition ${
-                  activeLightboxPhoto.is_favorite
-                    ? 'bg-rose-500 text-white'
-                    : 'bg-white/15 text-white hover:bg-white/25'
-                }`}
-              >
-                <Heart
-                  className={`h-4 w-4 ${activeLightboxPhoto.is_favorite ? 'fill-white' : ''}`}
-                />
-                {activeLightboxPhoto.is_favorite ? 'Favorited' : 'Favorite'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  deletePhoto(activeLightboxPhoto.id);
-                  setSelectedPhoto(null);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-2xl bg-rose-500/20 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
-              >
-                <Trash2 className="h-4 w-4" />
-                Delete
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    deletePhoto(activeLightboxPhoto.id);
+                    setSelectedPhoto(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-2xl bg-rose-500/20 px-4 py-2 text-xs font-bold text-rose-200 hover:bg-rose-500/35"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              </div>
             </div>
           </div>
-        </div>
         </ModalPortal>
       )}
     </div>

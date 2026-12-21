@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Heart,
   Image as ImageIcon,
@@ -10,6 +10,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
+import { getLocalTodayISO, pickSongOfTheDay } from '../lib/spotify';
 import AvatarBadge from '../components/AvatarBadge';
 import LoveQuoteCard from '../components/LoveQuoteCard';
 import MoodPill from '../components/MoodPill';
@@ -29,11 +30,25 @@ export default function Home({ onNavigate }) {
     truthPrompts,
   } = useSpace();
 
+  const [todayKey, setTodayKey] = useState(getLocalTodayISO);
+
+  useEffect(() => {
+    const checkDay = () => {
+      const next = getLocalTodayISO();
+      setTodayKey((prev) => (prev === next ? prev : next));
+    };
+    const interval = setInterval(checkDay, 60000);
+    window.addEventListener('focus', checkDay);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('focus', checkDay);
+    };
+  }, []);
+
   const defaultSong = useMemo(() => {
-    if (!songs.length) return null;
-    const today = new Date().toISOString().slice(0, 10);
-    return songs.find((s) => s.featured_date === today) || songs[0];
-  }, [songs]);
+    void todayKey;
+    return pickSongOfTheDay(songs);
+  }, [songs, todayKey]);
 
   const [featuredSongId, setFeaturedSongId] = useState(null);
 

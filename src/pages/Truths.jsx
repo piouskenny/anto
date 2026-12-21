@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  Flame,
   Plus,
   RotateCcw,
   Shuffle,
@@ -115,7 +116,11 @@ export default function Truths({ onBack }) {
 
             <div className="relative flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-xs font-bold backdrop-blur-xs">
-                <Sparkles className="h-3.5 w-3.5" />
+                {currentCard.category?.startsWith('Spicy') ? (
+                  <Flame className="h-3.5 w-3.5 text-amber-300" />
+                ) : (
+                  <Sparkles className="h-3.5 w-3.5" />
+                )}
                 {currentCard.category}
               </span>
               {currentCard.is_used && (
@@ -139,7 +144,9 @@ export default function Truths({ onBack }) {
             </div>
 
             <div className="relative text-center text-[11px] font-medium text-white/80">
-              Tap card to {revealed ? 'hide' : 'reveal'} &bull; No repeats when marked answered
+              {currentCard.category === 'Spicy Dare'
+                ? 'Dare Challenge — complete it or confess!'
+                : `Tap card to ${revealed ? 'hide' : 'reveal'} • No repeats when marked answered`}
             </div>
           </div>
 

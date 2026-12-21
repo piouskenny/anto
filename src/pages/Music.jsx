@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useSpace } from '../context/SpaceContext';
 import { VIBE_TAGS } from '../lib/seedData';
-import { buildSpotifySearchUrl, fetchSpotifyOEmbed } from '../lib/spotify';
+import { buildSpotifySearchUrl, fetchSpotifyOEmbed, pickSongOfTheDay } from '../lib/spotify';
 import BackButton from '../components/BackButton';
 import ModalPortal from '../components/ModalPortal';
 
@@ -65,6 +65,8 @@ export default function Music({ onBack }) {
     if (selectedVibe === 'All') return songs;
     return songs.filter((s) => s.vibe_tag === selectedVibe);
   }, [songs, selectedVibe]);
+
+  const todaysSongId = useMemo(() => pickSongOfTheDay(songs)?.id, [songs]);
 
   const handleSurpriseMe = () => {
     const pool = filteredSongs.length > 0 ? filteredSongs : songs;
@@ -259,6 +261,11 @@ export default function Music({ onBack }) {
                       <span className="our-glass-pill text-theme-primary rounded-full px-2 py-0.5 text-[10px] font-bold">
                         {song.vibe_tag}
                       </span>
+                      {song.id === todaysSongId && (
+                        <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-bold text-rose-500">
+                          Today&apos;s Song
+                        </span>
+                      )}
                       <span className="text-[10px] font-medium text-theme-muted">
                         by {getAddedBy(song.added_by)}
                       </span>
