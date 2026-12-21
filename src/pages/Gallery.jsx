@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Heart,
@@ -16,6 +16,7 @@ import ModalPortal from '../components/ModalPortal';
 
 export default function Gallery({ onBack }) {
   const {
+    isSupabaseConfigured,
     galleryPhotos,
     profiles,
     uploadPhoto,
@@ -26,6 +27,10 @@ export default function Gallery({ onBack }) {
     showToast,
   } = useSpace();
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    refreshSpace();
+  }, [refreshSpace]);
 
   const [filter, setFilter] = useState('all'); // 'all' | 'favorites'
   const [selectedPhoto, setSelectedPhoto] = useState(null);
@@ -115,8 +120,13 @@ export default function Gallery({ onBack }) {
             <h1 className="text-2xl font-extrabold tracking-tight text-theme-primary">
               Our Gallery
             </h1>
-            <p className="text-xs font-medium text-theme-secondary">
-              Shared vault &bull; synced between you two
+            <p className="flex items-center gap-1.5 text-xs font-medium text-theme-secondary">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isSupabaseConfigured ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {isSupabaseConfigured ? 'Shared cloud vault • synced' : 'Local preview mode only'}
             </p>
           </div>
         </div>
@@ -149,6 +159,15 @@ export default function Gallery({ onBack }) {
           className="hidden"
         />
       </div>
+
+      {!isSupabaseConfigured && (
+        <div className="rounded-2xl border border-amber-400/40 bg-amber-500/12 px-4 py-3 text-xs font-medium text-amber-700 dark:text-amber-300">
+          This build is running in <strong>Local Preview Mode</strong> (missing{' '}
+          <code>VITE_SUPABASE_URL</code> / <code>VITE_SUPABASE_ANON_KEY</code> at build time), so
+          photos only stay on this device. Add those env vars in Render and redeploy with cache
+          cleared.
+        </div>
+      )}
 
       {/* Filter Pills */}
       <div className="flex items-center gap-2">
