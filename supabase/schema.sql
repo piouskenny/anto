@@ -46,7 +46,7 @@ create table if not exists public.letters (
   sender_id uuid references public.profiles(id) on delete set null,
   title text not null,
   body text not null,
-  unlock_date date,
+  unlock_date timestamptz,
   created_at timestamptz default now()
 );
 create index if not exists idx_letters_created_at on public.letters (created_at desc);

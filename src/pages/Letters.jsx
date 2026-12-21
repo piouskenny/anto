@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CalendarClock,
   Lock,
@@ -15,10 +15,37 @@ import AvatarBadge from '../components/AvatarBadge';
 import BackButton from '../components/BackButton';
 import ModalPortal from '../components/ModalPortal';
 
+function parseUnlockTimestamp(unlockDate) {
+  if (!unlockDate) return null;
+  const str = String(unlockDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+    return new Date(`${str}T00:00:00`);
+  }
+  const normalized = str.includes(' ') && !str.includes('T') ? str.replace(' ', 'T') : str;
+  const dt = new Date(normalized);
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
 function isLetterLocked(unlockDate) {
-  if (!unlockDate) return false;
-  const today = new Date().toISOString().slice(0, 10);
-  return unlockDate > today;
+  const target = parseUnlockTimestamp(unlockDate);
+  if (!target) return false;
+  return Date.now() < target.getTime();
+}
+
+function formatUnlockLabel(unlockDate) {
+  const target = parseUnlockTimestamp(unlockDate);
+  if (!target) return '';
+  const datePart = target.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+  const hasTime = target.getHours() !== 0 || target.getMinutes() !== 0;
+  if (!hasTime) return datePart;
+  const timePart = target.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+  return `${datePart} at ${timePart}`;
 }
 
 export default function Letters({ onBack }) {
@@ -26,6 +53,12 @@ export default function Letters({ onBack }) {
   const [showCompose, setShowCompose] = useState(false);
   const [openLetter, setOpenLetter] = useState(null);
   const [form, setForm] = useState({ title: '', body: '', unlock_date: '' });
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   const getSender = (senderId) =>
     profiles.find((p) => p.id === senderId) || { display_name: 'Us' };
@@ -33,10 +66,11 @@ export default function Letters({ onBack }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.title.trim() || !form.body.trim()) return;
+    const unlockIso = form.unlock_date ? new Date(form.unlock_date).toISOString() : null;
     await addLetter({
       title: form.title,
       body: form.body,
-      unlock_date: form.unlock_date || null,
+      unlock_date: unlockIso,
     });
     setForm({ title: '', body: '', unlock_date: '' });
     setShowCompose(false);
@@ -91,12 +125,13 @@ export default function Letters({ onBack }) {
                 : 'anthonia';
 
             if (locked) {
+              const unlockLabel = formatUnlockLabel(letter.unlock_date);
               return (
                 <button
                   key={letter.id}
                   type="button"
                   onClick={() =>
-                    showToast(`Sealed until ${letter.unlock_date} — patience!`)
+                    showToast(`Sealed until ${unlockLabel} — patience!`)
                   }
                   className="our-glass-aurora-card w-full overflow-hidden p-5 text-left text-white transition active:scale-[0.99]"
                 >
@@ -112,7 +147,7 @@ export default function Letters({ onBack }) {
                   <h3 className="mt-3 text-lg font-bold">{letter.title}</h3>
                   <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-white/80">
                     <CalendarClock className="h-3.5 w-3.5" />
-                    Unlocks on {letter.unlock_date}
+                    Unlocks {unlockLabel}
                   </p>
                 </button>
               );
@@ -262,16 +297,16 @@ export default function Letters({ onBack }) {
 
             <div>
               <label className="mb-1 block text-xs font-semibold text-theme-secondary">
-                Time-Lock Unlock Date (optional)
+                Time-Lock Unlock Date &amp; Time (optional)
               </label>
               <input
-                type="date"
+                type="datetime-local"
                 value={form.unlock_date}
                 onChange={(e) => setForm((f) => ({ ...f, unlock_date: e.target.value }))}
                 className="our-glass-input w-full rounded-2xl px-3.5 py-2.5 text-xs font-semibold"
               />
               <p className="mt-1 text-[11px] text-theme-secondary">
-                Leave blank to open immediately, or pick a future date to seal it.
+                Leave blank to open immediately, or pick a future date &amp; time to seal it.
               </p>
             </div>
 

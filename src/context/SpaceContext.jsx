@@ -603,11 +603,20 @@ export function SpaceProvider({ children }) {
         created_at: new Date().toISOString(),
       };
 
+      const unlockDisplay = unlock_date
+        ? new Date(unlock_date).toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          })
+        : null;
+
       setData((prev) => ({
         ...prev,
         letters: [newLetter, ...prev.letters],
       }));
-      showToast(unlock_date ? `Time-locked until ${unlock_date}` : 'Love letter sent!');
+      showToast(unlockDisplay ? `Time-locked until ${unlockDisplay}` : 'Love letter sent!');
 
       if (isSupabaseConfigured && supabase) {
         const { id: _localId, ...payload } = newLetter;
@@ -624,7 +633,7 @@ export function SpaceProvider({ children }) {
         sendPartnerPush({
           recipientId: partnerUser.id,
           title: `${activeUser.display_name} sent you a letter`,
-          body: unlock_date ? `Sealed until ${unlock_date}` : title.trim(),
+          body: unlockDisplay ? `Sealed until ${unlockDisplay}` : title.trim(),
           url: '/?tab=letters',
         });
       }
